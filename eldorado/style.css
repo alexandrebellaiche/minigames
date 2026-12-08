@@ -405,112 +405,84 @@ h1 {
   z-index: 0;
 }
 
-/* Terrain color and texture are kept on separate layers so tile contents stay clear. */
+/* Keep terrain markings subtle so tile contents stay clear at map scale. */
 .hex::after {
   content: '';
   position: absolute;
   inset: 1px;
   clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
-  opacity: 0.8;
+  opacity: 0.4;
   pointer-events: none;
   z-index: 1;
 }
 
 .hex.jungle::before {
   background:
-    radial-gradient(ellipse at 18% 22%, #8bc863 0 8%, transparent 9%),
-    radial-gradient(ellipse at 82% 36%, #438648 0 13%, transparent 14%),
-    radial-gradient(ellipse at 43% 82%, #34723d 0 16%, transparent 17%),
     linear-gradient(145deg, #85bd52, var(--tile-color) 48%, #367440);
 }
 .hex.jungle::after {
-  background:
-    radial-gradient(ellipse at 28% 30%, rgba(218,244,142,0.75) 0 2px, transparent 3px),
-    radial-gradient(ellipse at 70% 66%, rgba(24,73,35,0.72) 0 3px, transparent 4px),
-    repeating-linear-gradient(
-      125deg,
-      transparent 0 8px,
-      rgba(24,67,34,0.5) 9px 10px,
-      transparent 11px 18px
-    );
+  background: repeating-linear-gradient(
+    125deg,
+    transparent 0 14px,
+    rgba(24,67,34,0.32) 15px 16px,
+    transparent 17px 28px
+  );
 }
 
 .hex.river::before {
   background:
-    radial-gradient(ellipse at 26% 25%, rgba(216,250,247,0.65) 0 7%, transparent 8%),
     linear-gradient(155deg, #92deea 0%, var(--tile-color) 48%, #276eaa 100%);
 }
 .hex.river::after {
-  background:
-    repeating-radial-gradient(
-      ellipse at 34% 38%,
-      transparent 0 5px,
-      rgba(231,255,251,0.75) 6px 7px,
-      transparent 8px 14px
-    ),
-    repeating-linear-gradient(
-      165deg,
-      transparent 0 11px,
-      rgba(14,86,145,0.32) 12px 13px,
-      transparent 14px 23px
-    );
+  background: radial-gradient(
+    ellipse at 34% 38%,
+    transparent 0 7px,
+    rgba(231,255,251,0.45) 8px 9px,
+    transparent 10px
+  );
 }
 
 .hex.village::before {
   background:
-    radial-gradient(circle at 75% 25%, #fff0a0 0 5%, transparent 6%),
-    radial-gradient(ellipse at 25% 80%, rgba(151,93,35,0.35) 0 17%, transparent 18%),
     linear-gradient(145deg, #f8e58a 0%, var(--tile-color) 54%, #bb872c 100%);
 }
 .hex.village::after {
-  background:
-    radial-gradient(circle at 70% 28%, rgba(255,250,203,0.85) 0 2px, transparent 3px),
-    repeating-linear-gradient(
-      45deg,
-      transparent 0 9px,
-      rgba(130,82,27,0.44) 10px 11px,
-      transparent 12px 19px
-    );
+  background: repeating-linear-gradient(
+    45deg,
+    transparent 0 14px,
+    rgba(130,82,27,0.28) 15px 16px,
+    transparent 17px 28px
+  );
 }
 
 .hex.rubble::before {
   background:
-    radial-gradient(ellipse at 22% 25%, #d7ddda 0 12%, transparent 13%),
-    radial-gradient(ellipse at 74% 32%, #858b88 0 15%, transparent 16%),
-    radial-gradient(ellipse at 45% 78%, #8c9390 0 18%, transparent 19%),
     linear-gradient(145deg, #c9cfcb, var(--tile-color) 55%, #777d7a);
 }
 .hex.rubble::after {
-  background-image:
-    radial-gradient(ellipse, rgba(247,248,238,0.8) 0 1px, transparent 2px),
-    radial-gradient(ellipse, rgba(40,46,43,0.7) 0 1px, transparent 2px);
-  background-size: 9px 8px;
-  background-position: 0 0, 4px 4px;
+  background-image: radial-gradient(circle, rgba(40,46,43,0.35) 1px, transparent 2px);
+  background-size: 12px 12px;
 }
 
 .hex.camp::before {
   background:
-    radial-gradient(ellipse at 50% 38%, #f5bb68 0 12%, transparent 13%),
     linear-gradient(145deg, #f3a75c 0%, var(--tile-color) 55%, #a94438 100%);
 }
 .hex.camp::after {
   background-image:
-    repeating-linear-gradient(45deg, rgba(255,222,158,0.6) 0 1px, transparent 1px 6px),
-    repeating-linear-gradient(-45deg, rgba(109,42,37,0.48) 0 1px, transparent 1px 6px);
+    repeating-linear-gradient(45deg, rgba(255,222,158,0.35) 0 1px, transparent 1px 10px),
+    repeating-linear-gradient(-45deg, rgba(109,42,37,0.28) 0 1px, transparent 1px 10px);
 }
 
 .hex.mountain::before {
   background:
-    linear-gradient(135deg, transparent 43%, rgba(238,235,216,0.9) 44% 49%, transparent 50%),
-    linear-gradient(45deg, transparent 37%, rgba(111,113,105,0.9) 38% 64%, transparent 65%),
+    linear-gradient(135deg, transparent 44%, rgba(238,235,216,0.55) 45% 49%, transparent 50%),
     linear-gradient(145deg, #b8b8aa 0%, var(--tile-color) 55%, #414b48 100%);
 }
 .hex.mountain::after {
   background-image:
-    linear-gradient(135deg, transparent 47%, rgba(255,255,255,0.75) 48% 51%, transparent 52%),
-    radial-gradient(circle, rgba(28,34,32,0.55) 1px, transparent 2px);
-  background-size: auto, 8px 8px;
-  background-position: center, 0 0;
+    radial-gradient(circle, rgba(28,34,32,0.3) 1px, transparent 2px);
+  background-size: 12px 12px;
 }
 
 /* Power-based darkening of the inner fill (denser terrain = darker) */
@@ -1113,6 +1085,73 @@ h1 {
 
 .overlay-content h2 { font-size: 1.8rem; color: var(--gold); }
 .overlay-content p { color: var(--muted); font-size: 0.95rem; }
+
+/* Terrain tooltip */
+.terrain-tooltip {
+  position: fixed;
+  z-index: 200;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+  transform: translateY(4px);
+}
+
+.terrain-tooltip.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.terrain-tooltip.hidden { display: none; }
+
+.terrain-tooltip-content {
+  background: var(--panel);
+  border: 1px solid var(--control-border);
+  border-radius: 10px;
+  padding: 0.85rem 1rem;
+  min-width: 170px;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.35);
+  color: var(--text);
+}
+
+.tooltip-name {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--accent);
+  margin-bottom: 0.25rem;
+}
+
+.tooltip-detail {
+  font-size: 0.82rem;
+  color: var(--muted);
+  margin-bottom: 0.5rem;
+  line-height: 1.4;
+}
+
+.tooltip-cost {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text);
+  display: flex;
+  gap: 0.3rem;
+  align-items: center;
+}
+
+.tooltip-cost .power-badge {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--accent-dim);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+}
+
+.tooltip-cost .cost-text {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
 
 .card-preview-content {
   position: relative;

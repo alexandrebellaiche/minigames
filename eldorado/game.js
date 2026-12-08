@@ -11,6 +11,15 @@ const MAPS = {
   delta:   { name: 'The River Delta',   desc: 'Expert — many villages, rubble, and base camps' },
 };
 
+const TERRAIN_INFO = {
+  jungle:   { name: 'Jungle',   detail: 'Dense jungle foliage. Requires a machete card to enter.', symbol: '🌿' },
+  river:    { name: 'River',    detail: 'Rushing water. Requires a paddle card to enter.', symbol: '🌊' },
+  village:  { name: 'Village',  detail: 'Trading post. Requires a coin card to enter.', symbol: '🪙' },
+  rubble:   { name: 'Rubble',   detail: 'Loose rocks. Discard any cards to enter.', symbol: '⛰️' },
+  camp:     { name: 'Base Camp',detail: 'Rest stop. Discard any cards to enter; cards are removed from the game.', symbol: '⛺' },
+  mountain: { name: 'Mountain', detail: 'Impassable barrier. Cannot be entered.', symbol: '⬛' },
+};
+
 const SYMBOL_CHAR = { machete: '🌿', paddle: '🌊', coin: '🪙', wild: '⚪' };
 
 const CARD_ARTWORK = {
@@ -62,6 +71,7 @@ let paymentContext = '';
 let cardPreviewAction = null;
 let hoverZoomTimer = null;
 let hoverZoomActive = false;
+let terrainTooltipTimer = null;
 let prevHandCount = 0;
 let prevTurnIndex = null;
 let pendingPlayedCard = null;
@@ -78,6 +88,10 @@ const el = {
   cardPreviewRule: document.getElementById('card-preview-rule'),
   btnCloseCardPreview: document.getElementById('btn-close-card-preview'),
   btnCardPreviewAction: document.getElementById('btn-card-preview-action'),
+  terrainTooltip: document.getElementById('terrain-tooltip'),
+  tooltipName: document.getElementById('tooltip-name'),
+  tooltipDetail: document.getElementById('tooltip-detail'),
+  tooltipCost: document.getElementById('tooltip-cost'),
   msgConnect: document.getElementById('msg-connect'),
   inputName: document.getElementById('input-name'),
   inputMap: document.getElementById('input-map'),
@@ -321,8 +335,18 @@ function renderMap() {
   const tileIds = state.tileIds && state.tileIds.length ? state.tileIds : ['A', 'C', 'Jungle'];
   const fullTileCount = tileIds.length - 1;
   const tileCenters = state.tilePositions && state.tilePositions.length === fullTileCount
-    ? state.tilePositions
+    ? state.tilePositions.map(({ q, r }) => ({ q, r }))
     : Array.from({ length: fullTileCount }, (_, index) => ({ q: index * 4, r: index * 3 }));
+  const finishTileIndex = Number.isInteger(state.finishTileIndex)
+    ? state.finishTileIndex
+    : tileCenters.length - 1;
+  const routeCoordinates = state.routeCoordinates;
+  if (routeCoordinates.length !== state.route.length) {
+    throw new Error('Route coordinates do not match the game route.');
+  }
+  const routeEnd = routeCoordinates[routeCoordinates.length - 1];
+  const lastTileCenter = { q: routeEnd.q - 2, r: routeEnd.r - 2 };
+  if (tileCenters[finishTileIndex]) tileCenters[finishTileIndex] = lastTileCenter;
   const boardCells = new Map();
   tileCenters.forEach((center, tileIndex) => {
     for (let q = -3; q <= 3; q++) {
@@ -335,10 +359,6 @@ function renderMap() {
     }
   });
 
-  const finishTileIndex = Number.isInteger(state.finishTileIndex)
-    ? state.finishTileIndex
-    : tileCenters.length - 1;
-  const lastTileCenter = tileCenters[finishTileIndex] || { q: 0, r: 0 };
   const endTerrain = tileIds[tileIds.length - 1]?.toLowerCase() === 'water' ? 'river' : 'jungle';
   for (const rOffset of [-2, -1, 0]) {
     const qOffset = 1 - rOffset;
@@ -346,44 +366,13 @@ function renderMap() {
     boardCells.set(`${cell.q},${cell.r}`, cell);
   }
 
-  const pathDirections = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
-  const firstTileCenter = tileCenters[0] || { q: 0, r: 0 };
-  const startPosition = state.startPosition || { q: -3, r: 0 };
-  const start = {
-    q: firstTileCenter.q + startPosition.q,
-    r: firstTileCenter.r + startPosition.r,
-  };
-  const goal = { q: lastTileCenter.q + 2, r: lastTileCenter.r + 2 };
-  const startKey = `${start.q},${start.r}`;
-  const goalKey = `${goal.q},${goal.r}`;
-  const previous = new Map([[startKey, null]]);
-  const queue = [start];
-  for (let head = 0; head < queue.length && !previous.has(goalKey); head++) {
-    const current = queue[head];
-    for (const [dq, dr] of pathDirections) {
-      const next = { q: current.q + dq, r: current.r + dr };
-      const key = `${next.q},${next.r}`;
-      if (boardCells.has(key) && !previous.has(key)) {
-        previous.set(key, `${current.q},${current.r}`);
-        queue.push(next);
-      }
-    }
-  }
-  const routePath = [];
-  if (previous.has(goalKey)) {
-    let key = goalKey;
-    while (key) {
-      routePath.push(key);
-      key = previous.get(key);
-    }
-    routePath.reverse();
-  }
   const routeCellMap = new Map();
-  state.route.forEach((space, routeIndex) => {
-    const pathIndex = state.route.length <= 1
-      ? 0
-      : Math.round(routeIndex * (routePath.length - 1) / (state.route.length - 1));
-    if (routePath[pathIndex]) routeCellMap.set(routePath[pathIndex], routeIndex);
+  routeCoordinates.forEach((coordinate, routeIndex) => {
+    const key = `${coordinate.q},${coordinate.r}`;
+    routeCellMap.set(key, routeIndex);
+    if (!boardCells.has(key)) {
+      boardCells.set(key, { ...coordinate, tileIndex: fullTileCount });
+    }
   });
 
   const cellValues = [...boardCells.values()];
@@ -426,7 +415,12 @@ function renderMap() {
     hex.style.left = `${left}px`;
     hex.style.top = `${top}px`;
     hex.style.setProperty('--tile-color', terrainColors[terrain] || '#777266');
-    hex.title = space ? `${space.label}${space.power > 0 ? ` · power ${space.power}` : ''}` : 'Territory';
+    hex.dataset.terrain = terrain;
+    hex.dataset.power = space ? space.power : 0;
+    hex.title = '';
+
+    hex.addEventListener('mouseenter', (e) => showTerrainTooltip(e.currentTarget, terrain, space ? space.power : 0));
+    hex.addEventListener('mouseleave', hideTerrainTooltip);
     hex.innerHTML = `
       ${routeIndex === 0 ? '<div class="label start-label">START</div>' : ''}
       ${space?.gate ? '<div class="label">★</div>' : ''}
@@ -470,6 +464,32 @@ function renderMap() {
     }
   }
   mapCenters = centers;
+}
+
+function showTerrainTooltip(hexEl, terrain, power) {
+  clearTimeout(terrainTooltipTimer);
+  const info = TERRAIN_INFO[terrain] || { name: 'Terrain', detail: 'Unknown terrain type.', symbol: '' };
+  const costText = power > 0 ? `Power cost: ${power}` : 'Cannot be entered';
+
+  el.tooltipName.textContent = `${info.symbol} ${info.name}`;
+  el.tooltipDetail.textContent = info.detail;
+  el.tooltipCost.innerHTML = power > 0
+    ? `<span class="power-badge">${power}</span><span class="cost-text">${costText}</span>`
+    : `<span class="power-badge">—</span><span class="cost-text">${costText}</span>`;
+
+  terrainTooltipTimer = setTimeout(() => {
+    const rect = hexEl.getBoundingClientRect();
+    el.terrainTooltip.style.left = `${rect.left + rect.width / 2}px`;
+    el.terrainTooltip.style.top = `${rect.top - 10}px`;
+    el.terrainTooltip.classList.remove('hidden');
+    el.terrainTooltip.classList.add('visible');
+  }, 2000);
+}
+
+function hideTerrainTooltip() {
+  clearTimeout(terrainTooltipTimer);
+  el.terrainTooltip.classList.remove('visible');
+  el.terrainTooltip.classList.add('hidden');
 }
 
 function renderHand() {
