@@ -4,6 +4,8 @@
  */
 
 const MAPS = {
+  homeStretch: { name: 'Home Stretch', desc: 'Inspired by the 1-star setup' },
+  windingPaths: { name: 'Winding Paths', desc: 'Inspired by the 2-star setup' },
   classic: { name: 'Over the River and Through the Woods', desc: 'Beginner — a winding starter inspired by the finalized layouts' },
   jungle:  { name: 'Short and Sweet', desc: 'Standard — a tight turn inspired by the finalized layouts' },
   river:   { name: 'Take Out the Trash', desc: 'Advanced — a longer bend inspired by the finalized layouts' },
@@ -15,8 +17,8 @@ const TERRAIN_INFO = {
   jungle:   { name: 'Jungle',   detail: 'Dense jungle foliage. Requires a machete card to enter.', symbol: '🌿' },
   river:    { name: 'River',    detail: 'Rushing water. Requires a paddle card to enter.', symbol: '🌊' },
   village:  { name: 'Village',  detail: 'Trading post. Requires a coin card to enter.', symbol: '🪙' },
-  rubble:   { name: 'Rubble',   detail: 'Loose rocks. Discard any cards to enter.', symbol: '⛰️' },
-  camp:     { name: 'Base Camp',detail: 'Rest stop. Discard any cards to enter; cards are removed from the game.', symbol: '⛺' },
+  rubble:   { name: 'Rubble',   detail: 'Discard one card per power to enter; each card counts as one.', symbol: '⛰️' },
+  camp:     { name: 'Base Camp',detail: 'Spend one card per power to enter; those cards are removed from play.', symbol: '⛺' },
   mountain: { name: 'Mountain', detail: 'Impassable barrier. Cannot be entered.', symbol: '⬛' },
 };
 
@@ -64,10 +66,14 @@ let myColor = null;
 let state = null;
 let mapCenters = null;
 let selectedCardIndexes = new Set();
+let endTurnDiscardIndexes = new Set();
+let endTurnSelectionActive = false;
+let endTurnSubmissionPending = false;
 let selectedWildCardIndex = null;
 let selectedMovementCardIndex = null;
 let selectedMovementSymbol = null;
 let pendingMovementDestination = null;
+let pendingSpecialDestination = null;
 let paymentMode = false;
 let removalContext = '';
 let paymentContext = '';
@@ -156,6 +162,9 @@ function connect() {
           myId = msg.playerId;
           myColor = msg.color;
           state = msg.state;
+          endTurnDiscardIndexes.clear();
+          endTurnSelectionActive = false;
+          endTurnSubmissionPending = false;
           clearMovementSelection();
           resetVisualPositions(state);
           showScreen('waiting');
@@ -166,11 +175,19 @@ function connect() {
           state = msg.state;
           myId = msg.you !== undefined ? msg.you : myId;
           if (!previousState || previousState.roomId !== state.roomId) {
+            endTurnDiscardIndexes.clear();
+            endTurnSelectionActive = false;
+            endTurnSubmissionPending = false;
             clearMovementSelection();
             resetVisualPositions(state);
           } else {
             if (previousState.currentIndex !== state.currentIndex || previousState.phase !== state.phase) {
+              endTurnDiscardIndexes.clear();
+              endTurnSelectionActive = false;
+              endTurnSubmissionPending = false;
               clearMovementSelection();
+              paymentMode = false;
+              selectedCardIndexes.clear();
             }
             queuePlayerMovement(previousState, state);
           }
@@ -188,8 +205,14 @@ function connect() {
           break;
         case 'error':
           pendingPlayedCard = null;
-          if (state) el.message.textContent = msg.error;
-          else setConnectMessage(msg.error);
+          endTurnSubmissionPending = false;
+          if (state) {
+            renderCardControls();
+            renderEndTurn();
+            el.message.textContent = msg.error;
+          } else {
+            setConnectMessage(msg.error);
+          }
           break;
       }
     } catch (e) {
@@ -275,6 +298,7 @@ function render() {
   renderMap();
   renderHand();
   renderDiscardPile();
+  renderRemovedPile();
   renderMarket();
   renderCardControls();
   renderMessage();
@@ -300,21 +324,34 @@ function queuePlayerMovement(previousState, nextState) {
       visualPlayerPositions[playerIndex] = player.pos;
       return;
     }
-    if (player.pos <= previous.pos) return;
+    if (player.pos === previous.pos) return;
 
-    const path = [];
-    for (let routeIndex = previous.pos + 1; routeIndex <= player.pos; routeIndex++) {
-      const from = nextState.routeCoordinates[routeIndex - 1];
-      const to = nextState.routeCoordinates[routeIndex];
+    const recordedMovement = nextState.lastMovement;
+    const path = recordedMovement?.playerIndex === playerIndex
+      ? [...recordedMovement.path]
+      : [player.pos];
+    let fromIndex = previous.pos;
+    for (const spaceIndex of path) {
+      const from = nextState.boardSpaces[fromIndex];
+      const to = nextState.boardSpaces[spaceIndex];
       if (!from || !to || Math.max(
         Math.abs(from.q - to.q),
         Math.abs(from.r - to.r),
         Math.abs(from.q + from.r - to.q - to.r),
       ) !== 1) {
         console.error(`Refusing to animate a non-adjacent move for player ${playerIndex}.`);
-        return;
+        path.length = 0;
+        break;
       }
-      path.push(routeIndex);
+      fromIndex = spaceIndex;
+    }
+    if (path.length > 0 && fromIndex !== player.pos) {
+      console.error(`Movement path for player ${playerIndex} does not match the new position.`);
+      path.length = 0;
+    }
+    if (path.length === 0) {
+      visualPlayerPositions[playerIndex] = player.pos;
+      return;
     }
     movementAnimationQueue.push({ playerIndex, path });
   });
@@ -343,9 +380,9 @@ function animateNextMovementStep() {
 
   const nextPosition = movement.path.shift();
   const piece = el.map.querySelector(`.piece[data-player-index="${movement.playerIndex}"]`);
-  const destination = el.map.querySelector(`.hex[data-route-index="${nextPosition}"] .pieces`);
+  const destination = el.map.querySelector(`.hex[data-space-index="${nextPosition}"] .pieces`);
   if (!piece || !destination) {
-    console.error(`Could not animate player ${movement.playerIndex} to route position ${nextPosition}.`);
+    console.error(`Could not animate player ${movement.playerIndex} to board position ${nextPosition}.`);
     visualPlayerPositions[movement.playerIndex] = nextPosition;
     renderMap();
     scrollToPlayer();
@@ -439,22 +476,18 @@ function renderMap() {
   const hexHeight = parseFloat(mapStyles.getPropertyValue('--hex-height')) || 52;
   const hexStep = hexWidth;
   const hexRowStep = hexHeight * 0.75;
-  const tileIds = state.tileIds && state.tileIds.length ? state.tileIds : ['A', 'C', 'Jungle'];
-  const fullTileCount = tileIds.length - 1;
-  const tileCenters = state.tilePositions && state.tilePositions.length === fullTileCount
-    ? state.tilePositions
-    : Array.from({ length: fullTileCount }, (_, index) => ({ q: index * 4, r: index * 3 }));
-  const finishTileIndex = Number.isInteger(state.finishTileIndex)
-    ? state.finishTileIndex
-    : tileCenters.length - 1;
   const routeCoordinates = state.routeCoordinates;
   if (routeCoordinates.length !== state.route.length) {
     throw new Error('Route coordinates do not match the game route.');
   }
   const movementReachability = new Map();
+  const specialDestinationSet = paymentMode && pendingSpecialDestination !== null
+    ? new Set([pendingSpecialDestination])
+    : new Set(state.specialDestinations || []);
   if (
     state.phase === 'movement' &&
     state.currentIndex === myId &&
+    !paymentMode &&
     state.freePick === null &&
     !state.pendingRemoval &&
     !state.gameOver &&
@@ -477,33 +510,10 @@ function renderMap() {
       reachability.options.push(option);
     });
   }
-  const boardCells = new Map();
-  tileCenters.forEach((center, tileIndex) => {
-    for (let q = -3; q <= 3; q++) {
-      for (let r = -3; r <= 3; r++) {
-        if (Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r)) <= 3) {
-          const cell = { q: center.q + q, r: center.r + r, tileIndex };
-          boardCells.set(`${cell.q},${cell.r}`, cell);
-        }
-      }
-    }
-  });
-  const lastTileCenter = tileCenters[finishTileIndex] || { q: 0, r: 0 };
-  const endTerrain = tileIds[tileIds.length - 1]?.toLowerCase() === 'water' ? 'river' : 'jungle';
-  for (const rOffset of [-2, -1, 0]) {
-    const qOffset = 1 - rOffset;
-    const cell = { q: lastTileCenter.q + qOffset, r: lastTileCenter.r + 3 + rOffset, tileIndex: fullTileCount, endTile: true };
-    boardCells.set(`${cell.q},${cell.r}`, cell);
-  }
-
-  const routeCellMap = new Map();
-  routeCoordinates.forEach((coordinate, routeIndex) => {
-    const key = `${coordinate.q},${coordinate.r}`;
-    routeCellMap.set(key, routeIndex);
-    if (!boardCells.has(key)) {
-      boardCells.set(key, { ...coordinate, tileIndex: fullTileCount });
-    }
-  });
+  const boardCells = new Map(state.boardSpaces.map((space, spaceIndex) => [
+    `${space.q},${space.r}`,
+    { ...space, spaceIndex },
+  ]));
 
   const cellValues = [...boardCells.values()];
   const centersX = cellValues.map(({ q, r }) => (q + r / 2) * hexStep);
@@ -521,56 +531,55 @@ function renderMap() {
   mapTrack.style.height = `${boardHeight}px`;
   el.map.appendChild(mapTrack);
 
+  const routeCenters = [];
   const centers = [];
   const terrainColors = {
     jungle: '#61a746', river: '#72c3d7', village: '#eed846',
     rubble: '#aeb6b9', camp: '#e96a31', mountain: '#34433e',
   };
   [...boardCells.values()].sort((a, b) => (a.r - b.r) || (a.q - b.q)).forEach((coord) => {
-    const key = `${coord.q},${coord.r}`;
-    const routeIndex = routeCellMap.get(key);
-    const terrainSeed = Math.abs(coord.q * 37 + coord.r * 19 + coord.tileIndex * 13) % 100;
-    const patternedTerrain = terrainSeed < 61 ? 'jungle'
-      : terrainSeed < 76 ? 'river'
-        : terrainSeed < 91 ? 'village'
-          : terrainSeed < 96 ? 'rubble'
-            : terrainSeed < 99 ? 'mountain' : 'camp';
-    const space = routeIndex !== undefined ? state.route[routeIndex] : null;
-    const reachability = routeIndex !== undefined ? movementReachability.get(routeIndex) : null;
-    const terrain = space ? space.terrain : coord.endTile ? endTerrain : patternedTerrain;
+    const { spaceIndex, routeIndex } = coord;
+    const space = state.boardSpaces[spaceIndex];
+    const reachability = movementReachability.get(spaceIndex);
+    const specialReachable = specialDestinationSet.has(spaceIndex);
+    const terrain = space.terrain;
     const left = padding + (coord.q + coord.r / 2) * hexStep - minX;
     const top = padding + coord.r * hexRowStep - minY;
     const hex = document.createElement('div');
-    const powerClass = space && space.power >= 2 ? ` power-${Math.min(space.power, 4)}` : '';
-    const canMoveToHex = reachability && state.currentIndex === myId &&
+    const powerClass = space.power >= 2 ? ` power-${Math.min(space.power, 4)}` : '';
+    const canMoveToHex = (reachability || specialReachable) && state.currentIndex === myId &&
       state.phase === 'movement' && selectedWildCardIndex === null &&
       !state.pendingRemoval && state.freePick === null;
-    const selectedCardCanReach = reachability?.options.some(option =>
-      option.cardIndex === selectedMovementCardIndex &&
-      (selectedMovementSymbol === null || option.symbol === selectedMovementSymbol)
-    );
-    const highlightClass = reachability
-      ? ` highlighted${canMoveToHex ? ' interactive' : ''}${selectedCardCanReach ? ' selected' : ''}`
+    const highlightClass = reachability || specialReachable
+      ? ` highlighted${canMoveToHex ? ' interactive' : ''}`
       : '';
-    hex.className = `hex ${terrain}${space?.gate ? ' dorado' : ''}${routeIndex !== undefined ? ' route-hex' : ''}${routeIndex === 0 ? ' start-space' : ''}${powerClass}${highlightClass}`;
+    hex.className = `hex ${terrain}${space.gate ? ' dorado' : ''}${routeIndex !== undefined ? ' route-hex' : ''}${routeIndex === 0 ? ' start-space' : ''}${powerClass}${highlightClass}`;
     hex.style.left = `${left}px`;
     hex.style.top = `${top}px`;
     hex.style.setProperty('--tile-color', terrainColors[terrain] || '#777266');
     hex.dataset.terrain = terrain;
-    hex.dataset.power = space ? space.power : 0;
+    hex.dataset.power = space.power;
+    hex.dataset.spaceIndex = spaceIndex;
     if (routeIndex !== undefined) hex.dataset.routeIndex = routeIndex;
-    if (reachability) {
-      const cardNames = [...new Set(reachability.options.map(option => option.cardName))];
-      hex.title = `Reachable with ${cardNames.join(', ')}. Click to move.`;
+    if (reachability || specialReachable) {
+      const cardNames = [...new Set((reachability?.options || []).map(option => option.cardName))];
+      hex.title = reachability
+        ? `Reachable with ${cardNames.join(', ')}. Click to move.`
+        : `Pay ${space.power} card(s) to enter ${space.terrain === 'camp' ? 'Base Camp' : 'Rubble'}.`;
       if (canMoveToHex) {
         hex.tabIndex = 0;
         hex.setAttribute('role', 'button');
-        hex.setAttribute('aria-label', `Move to hex ${routeIndex + 1} with ${cardNames.join(' or ')}`);
-        hex.addEventListener('click', () => onReachableHexClick(routeIndex));
+        hex.setAttribute('aria-label', reachability
+          ? `Move to hex ${routeIndex === undefined ? spaceIndex + 1 : routeIndex + 1} with ${cardNames.join(' or ')}`
+          : `Pay ${space.power} cards to enter ${space.terrain === 'camp' ? 'Base Camp' : 'Rubble'}`);
+        const selectDestination = () => reachability
+          ? onReachableHexClick(spaceIndex)
+          : onSpecialHexClick(spaceIndex);
+        hex.addEventListener('click', selectDestination);
         hex.addEventListener('keydown', (event) => {
           if (event.key === 'Enter' || event.key === ' ') {
             event.preventDefault();
-            onReachableHexClick(routeIndex);
+            selectDestination();
           }
         });
       }
@@ -578,32 +587,33 @@ function renderMap() {
       hex.title = '';
     }
 
-    hex.addEventListener('mouseenter', (e) => showTerrainTooltip(e.currentTarget, terrain, space ? space.power : 0));
+    hex.addEventListener('mouseenter', (e) => showTerrainTooltip(e.currentTarget, terrain, space.power));
     hex.addEventListener('mouseleave', hideTerrainTooltip);
     hex.innerHTML = `
       ${routeIndex === 0 ? '<div class="label start-label">START</div>' : ''}
-      ${space?.gate ? '<div class="label">★</div>' : ''}
+      ${space.gate ? '<div class="label">★</div>' : ''}
     `;
 
+    const pieces = document.createElement('div');
+    pieces.className = 'pieces';
+    state.players.forEach((pl, playerIndex) => {
+      const visualPosition = visualPlayerPositions?.[playerIndex] ?? pl.pos;
+      if (visualPosition === spaceIndex) {
+        const piece = document.createElement('div');
+        piece.className = 'piece';
+        piece.dataset.playerIndex = playerIndex;
+        piece.style.backgroundColor = pl.color;
+        piece.title = `${pl.name}${pl.isAI ? ' (AI)' : ''}`;
+        pieces.appendChild(piece);
+      }
+    });
+    hex.appendChild(pieces);
+    centers[spaceIndex] = {
+      x: left + hexWidth / 2,
+      y: top + hexHeight / 2,
+    };
     if (routeIndex !== undefined) {
-      const pieces = document.createElement('div');
-      pieces.className = 'pieces';
-      state.players.forEach((pl, playerIndex) => {
-        const visualPosition = visualPlayerPositions?.[playerIndex] ?? pl.pos;
-        if (visualPosition === routeIndex) {
-          const piece = document.createElement('div');
-          piece.className = 'piece';
-          piece.dataset.playerIndex = playerIndex;
-          piece.style.backgroundColor = pl.color;
-          piece.title = `${pl.name}${pl.isAI ? ' (AI)' : ''}`;
-          pieces.appendChild(piece);
-        }
-      });
-      hex.appendChild(pieces);
-      centers[routeIndex] = {
-        x: left + hexWidth / 2,
-        y: top + hexHeight / 2,
-      };
+      routeCenters[routeIndex] = centers[spaceIndex];
     }
     mapTrack.appendChild(hex);
   });
@@ -617,10 +627,10 @@ function renderMap() {
     mapTrack.prepend(connectors);
     for (let routeIndex = 0; routeIndex < state.route.length - 1; routeIndex++) {
       const line = document.createElementNS(svgNS, 'line');
-      line.setAttribute('x1', centers[routeIndex].x);
-      line.setAttribute('y1', centers[routeIndex].y);
-      line.setAttribute('x2', centers[routeIndex + 1].x);
-      line.setAttribute('y2', centers[routeIndex + 1].y);
+      line.setAttribute('x1', routeCenters[routeIndex].x);
+      line.setAttribute('y1', routeCenters[routeIndex].y);
+      line.setAttribute('x2', routeCenters[routeIndex + 1].x);
+      line.setAttribute('y2', routeCenters[routeIndex + 1].y);
       connectors.appendChild(line);
     }
   }
@@ -630,7 +640,11 @@ function renderMap() {
 function showTerrainTooltip(hexEl, terrain, power) {
   clearTimeout(terrainTooltipTimer);
   const info = TERRAIN_INFO[terrain] || { name: 'Terrain', detail: 'Unknown terrain type.', symbol: '' };
-  const costText = power > 0 ? `Power cost: ${power}` : 'Cannot be entered';
+  const costText = ['rubble', 'camp'].includes(terrain)
+    ? `Cards to spend: ${power}`
+    : power > 0
+      ? `Power cost: ${power}`
+      : 'Cannot be entered';
 
   el.tooltipName.textContent = `${info.symbol} ${info.name}`;
   el.tooltipDetail.textContent = info.detail;
@@ -667,6 +681,12 @@ function renderHand() {
     const earmarked = state.buyCandidates && state.buyCandidates.includes(i);
     elCard.className = `card symbol-${card.symbol || 'action'}${earmarked ? ' earmarked' : ''}`;
     if (CARD_ARTWORK[card.id]) elCard.classList.add('has-art');
+    const markedForDiscard = endTurnDiscardIndexes.has(i);
+    if (endTurnSelectionActive) {
+      elCard.classList.add('end-turn-selectable');
+      elCard.classList.toggle('marked-for-discard', markedForDiscard);
+      elCard.setAttribute('aria-pressed', String(markedForDiscard));
+    }
     if (shouldDealAnim && (prevTurnIndex !== state.currentIndex || i >= prevHandCount)) {
       elCard.classList.add('card-deal');
       elCard.style.animationDelay = `${Math.min(i, 5) * 45}ms`;
@@ -684,7 +704,10 @@ function renderHand() {
     const coinBadge = isBuyPhase
       ? `<div class="coin-value-badge${earmarked ? ' active' : ''}">🪙 ${coinVal === 0.5 ? '½' : coinVal}</div>`
       : '';
-    elCard.innerHTML = `${cardFaceMarkup(card, false)}${coinBadge}`;
+    const dispositionBadge = endTurnSelectionActive
+      ? `<div class="hand-disposition-badge${markedForDiscard ? ' discard' : ''}">${markedForDiscard ? 'Discard' : 'Keep'}</div>`
+      : '';
+    elCard.innerHTML = `${cardFaceMarkup(card, false)}${coinBadge}${dispositionBadge}`;
     el.hand.appendChild(elCard);
   });
 
@@ -703,51 +726,42 @@ function renderHand() {
 }
 
 function renderDiscardPile() {
-  const container = document.getElementById('discard-pile');
-  if (!container || !state) return;
+  renderCardPile('discard-pile', state?.players[myId]?.discards || [], 'Discard', 'discard');
+}
 
-  const me = state.players[myId];
-  const discards = me.discards || [];
-  const count = discards.length;
+function renderRemovedPile() {
+  renderCardPile('removed-pile', state?.players[myId]?.removed || [], 'Removed', 'removed');
+}
 
+function renderCardPile(elementId, cards, label, pileType) {
+  const container = document.getElementById(elementId);
+  if (!container) return;
   container.innerHTML = '';
 
-  if (count === 0) {
+  if (cards.length === 0) {
     const empty = document.createElement('div');
-    empty.className = 'discard-pile-empty';
-    empty.textContent = 'Discard';
+    empty.className = `${pileType}-pile-empty`;
+    empty.textContent = label;
     container.appendChild(empty);
     return;
   }
 
-  // Render each discard card stacked with random rotation (+/- 20deg)
-  discards.forEach((card, i) => {
+  cards.forEach((card, i) => {
     const elCard = document.createElement('div');
-    elCard.className = `discard-card symbol-${card.symbol || 'action'}`;
-
-    // Deterministic but pseudo-random placement based on index
-    const angle = ((i * 37) % 41) - 20; // -20 to +20
-    const offsetX = ((i * 13) % 12) - 6;
-    const offsetY = ((i * 7) % 10) - 5;
-    elCard.style.transform = `rotate(${angle}deg) translate(${offsetX}px, ${offsetY}px)`;
-    elCard.style.zIndex = count - i;
+    elCard.className = `${pileType}-card card symbol-${card.symbol || 'action'}${CARD_ARTWORK[card.id] ? ' has-art' : ''}`;
+    const depth = Math.min(cards.length - i - 1, 6);
+    elCard.style.left = `${depth * 2}px`;
+    elCard.style.top = `${depth * 2}px`;
+    elCard.style.transform = `rotate(${depth % 2 === 0 ? -1 : 1}deg)`;
+    elCard.style.zIndex = i + 1;
     elCard.title = `${card.name} — ${card.symbol || 'action'} ${card.power}`;
-
-    elCard.innerHTML = `
-      <div class="symbol">${card.symbol ? SYMBOL_CHAR[card.symbol] || '⚪' : '🪄'}</div>
-      <div class="name">${card.name}</div>
-      <div class="stats">
-        <div class="power">${card.power}</div>
-        ${card.cost > 0 ? `<div class="cost buyable">${card.cost}</div>` : ''}
-      </div>
-    `;
+    elCard.innerHTML = cardFaceMarkup(card, false);
     container.appendChild(elCard);
   });
 
-  // Count overlay on top
   const countOverlay = document.createElement('div');
-  countOverlay.className = 'discard-count';
-  countOverlay.innerHTML = `<span>Discard</span><strong>${count}</strong>`;
+  countOverlay.className = `pile-count ${pileType}-count`;
+  countOverlay.innerHTML = `<span>${label}</span><strong>${cards.length}</strong>`;
   container.appendChild(countOverlay);
 }
 
@@ -853,14 +867,18 @@ function renderCardControls() {
   }
 
   const player = state.players[myId];
-  const next = player && state.route[player.pos + 1];
-  const special = next && ['rubble', 'camp'].includes(next.terrain) ? next : null;
-  const nextKey = special ? `${player.pos}:${special.terrain}:${special.power}` : '';
-  if (paymentMode && nextKey !== paymentContext) {
+  const special = pendingSpecialDestination !== null &&
+    (state.specialDestinations || []).includes(pendingSpecialDestination)
+    ? state.boardSpaces[pendingSpecialDestination]
+    : null;
+  const nextKey = special
+    ? `${player.pos}:${pendingSpecialDestination}:${special.terrain}:${special.power}`
+    : '';
+  if (paymentMode && (!special || nextKey !== paymentContext)) {
     paymentMode = false;
+    pendingSpecialDestination = null;
     selectedCardIndexes.clear();
   }
-  if (!paymentMode) paymentContext = nextKey;
 
   const myTurn = state.currentIndex === myId && !state.gameOver && state.freePick === null;
   if (!myTurn) {
@@ -877,7 +895,31 @@ function renderCardControls() {
     pendingMovementDestination = null;
   }
 
-  if (pending) {
+  if (endTurnSelectionActive) {
+    const handSize = state.hands?.[myId]?.length || 0;
+    const discardCount = endTurnDiscardIndexes.size;
+    el.cardControls.innerHTML = `
+      <div>Choose separately for each card. Click a card to toggle Keep or Discard.</div>
+      <div>Keep ${handSize - discardCount}; discard ${discardCount} unused card${discardCount === 1 ? '' : 's'}.</div>
+      <button id="btn-finish-end-turn" class="btn-primary btn-sm">Finish Turn</button>
+      <button id="btn-cancel-end-turn" class="btn-secondary btn-sm">Cancel</button>
+    `;
+    el.cardControls.querySelector('#btn-finish-end-turn').disabled = endTurnSubmissionPending;
+    el.cardControls.querySelector('#btn-cancel-end-turn').disabled = endTurnSubmissionPending;
+    el.cardControls.querySelector('#btn-finish-end-turn').addEventListener('click', () => {
+      if (endTurnSubmissionPending) return;
+      endTurnSubmissionPending = true;
+      renderCardControls();
+      send({ type: 'end_turn', discardCardIndexes: [...endTurnDiscardIndexes] });
+    });
+    el.cardControls.querySelector('#btn-cancel-end-turn').addEventListener('click', () => {
+      endTurnSelectionActive = false;
+      endTurnDiscardIndexes.clear();
+      renderHand();
+      renderMap();
+      renderCardControls();
+    });
+  } else if (pending) {
     el.cardControls.innerHTML = `
       <div>Select up to ${pending.max} card(s) to remove from the game.</div>
       <button id="btn-remove-selected" class="btn-primary btn-sm">Remove selected (${selectedCardIndexes.size})</button>
@@ -945,6 +987,30 @@ function renderCardControls() {
       renderCardControls();
     });
     el.cardControls.appendChild(cancelButton);
+  } else if (paymentMode && special) {
+    const label = special.terrain === 'camp' ? 'Base Camp' : 'Rubble';
+    el.cardControls.innerHTML = `
+      <div>Select exactly ${special.power} card(s) to enter ${label}. Each card counts as one.</div>
+      <button id="btn-pay-cards" class="btn-primary btn-sm">Enter ${label} (${selectedCardIndexes.size}/${special.power})</button>
+      <button id="btn-cancel-payment" class="btn-secondary btn-sm">Cancel</button>
+    `;
+    el.cardControls.querySelector('#btn-pay-cards').disabled = selectedCardIndexes.size !== special.power;
+    el.cardControls.querySelector('#btn-pay-cards').addEventListener('click', () => {
+      send({
+        type: 'enter_special',
+        cardIndexes: [...selectedCardIndexes],
+        destination: pendingSpecialDestination,
+      });
+    });
+    el.cardControls.querySelector('#btn-cancel-payment').addEventListener('click', () => {
+      paymentMode = false;
+      pendingSpecialDestination = null;
+      paymentContext = '';
+      selectedCardIndexes.clear();
+      renderHand();
+      renderMap();
+      renderCardControls();
+    });
   } else if (selectedMovementCardIndex !== null) {
     const selectedCard = state.hands?.[myId]?.[selectedMovementCardIndex];
     el.cardControls.innerHTML = `<div>Click a glowing hex to move with ${selectedCard?.name || 'this card'}.</div>`;
@@ -959,49 +1025,8 @@ function renderCardControls() {
       renderCardControls();
     });
     el.cardControls.appendChild(cancelButton);
-    if (special && state.phase === 'movement') {
-      const label = special.terrain === 'camp' ? 'Base Camp' : 'Rubble';
-      const payButton = document.createElement('button');
-      payButton.className = 'btn-secondary btn-sm';
-      payButton.textContent = `Pay ${special.power} card(s) to enter ${label}`;
-      payButton.addEventListener('click', () => {
-        clearMovementSelection();
-        paymentMode = true;
-        paymentContext = nextKey;
-        selectedCardIndexes.clear();
-        renderHand();
-        renderCardControls();
-      });
-      el.cardControls.appendChild(payButton);
-    }
-  } else if (paymentMode && special) {
-    const label = special.terrain === 'camp' ? 'Base Camp' : 'Rubble';
-    el.cardControls.innerHTML = `
-      <div>Select exactly ${special.power} card(s) to enter ${label}.</div>
-      <button id="btn-pay-cards" class="btn-primary btn-sm">Enter ${label} (${selectedCardIndexes.size}/${special.power})</button>
-      <button id="btn-cancel-payment" class="btn-secondary btn-sm">Cancel</button>
-    `;
-    el.cardControls.querySelector('#btn-pay-cards').disabled = selectedCardIndexes.size !== special.power;
-    el.cardControls.querySelector('#btn-pay-cards').addEventListener('click', () => {
-      send({ type: 'enter_special', cardIndexes: [...selectedCardIndexes] });
-    });
-    el.cardControls.querySelector('#btn-cancel-payment').addEventListener('click', () => {
-      paymentMode = false;
-      paymentContext = '';
-      selectedCardIndexes.clear();
-      renderHand();
-      renderCardControls();
-    });
-  } else if (special && state.phase === 'movement') {
-    const label = special.terrain === 'camp' ? 'Base Camp' : 'Rubble';
-    el.cardControls.innerHTML = `<button id="btn-start-payment" class="btn-secondary btn-sm">Pay ${special.power} card(s) to enter ${label}</button>`;
-    el.cardControls.querySelector('#btn-start-payment').addEventListener('click', () => {
-      paymentMode = true;
-      paymentContext = nextKey;
-      selectedCardIndexes.clear();
-      renderHand();
-      renderCardControls();
-    });
+  } else if ((state.specialDestinations || []).length > 0 && state.phase === 'movement') {
+    el.cardControls.textContent = 'Click a breathing rubble or Base Camp hex to pay its card cost.';
   } else {
     el.cardControls.classList.add('hidden');
     el.cardControls.innerHTML = '';
@@ -1021,7 +1046,7 @@ function renderEndTurn() {
   const me = state.players[myId];
   const unresolvedEffect = state.pendingRemoval || state.freePick !== null;
   const myTurn = state.currentIndex === myId && !state.gameOver && !unresolvedEffect;
-  el.btnEndTurn.classList.toggle('hidden', !myTurn);
+  el.btnEndTurn.classList.toggle('hidden', !myTurn || endTurnSelectionActive);
   el.btnEndTurn.disabled = !me || me.isAI || unresolvedEffect;
 }
 
@@ -1093,6 +1118,7 @@ function animatePlayedCardSnapshot(snapshot) {
 
 function attachCardHoverZoom(elCard, card) {
   elCard.addEventListener('mouseenter', () => {
+    if (endTurnSelectionActive) return;
     clearTimeout(hoverZoomTimer);
     hoverZoomTimer = setTimeout(() => showHoverZoom(card), 140);
   });
@@ -1129,6 +1155,7 @@ function clearMovementSelection() {
   selectedMovementCardIndex = null;
   selectedMovementSymbol = null;
   pendingMovementDestination = null;
+  pendingSpecialDestination = null;
 }
 
 function uniqueMovementOptions(options) {
@@ -1202,17 +1229,38 @@ function onReachableHexClick(destination) {
   renderCardControls();
 }
 
+function onSpecialHexClick(destination) {
+  const specialDestinations = state.specialDestinations || [];
+  if (!specialDestinations.includes(destination)) return;
+  clearMovementSelection();
+  selectedCardIndexes.clear();
+  pendingSpecialDestination = destination;
+  paymentMode = true;
+  const space = state.boardSpaces[destination];
+  paymentContext = `${state.players[myId].pos}:${destination}:${space.terrain}:${space.power}`;
+  renderHand();
+  renderMap();
+  renderCardControls();
+}
+
 function onHandCardClick(i, cardEl) {
   if (state.freePick !== null || state.gameOver || state.currentIndex !== myId) return;
   const card = state.hands[myId][i];
   if (!card) return;
+  if (endTurnSelectionActive) {
+    if (endTurnSubmissionPending) return;
+    if (endTurnDiscardIndexes.has(i)) endTurnDiscardIndexes.delete(i);
+    else endTurnDiscardIndexes.add(i);
+    renderHand();
+    renderCardControls();
+    return;
+  }
 
   const pending = state.pendingRemoval?.playerIndex === myId ? state.pendingRemoval : null;
   if (pending) {
     toggleSelectedCard(i, pending.max);
   } else if (paymentMode) {
-    const player = state.players[myId];
-    const target = state.route[player.pos + 1];
+    const target = state.boardSpaces[pendingSpecialDestination];
     if (target) toggleSelectedCard(i, target.power);
   } else if (state.phase === 'buy') {
     send({ type: 'toggle_buy', cardIndex: i });
@@ -1378,7 +1426,20 @@ function init() {
     send({ type: 'set_phase', phase: nextPhase });
   });
 
-  el.btnEndTurn.addEventListener('click', () => send({ type: 'end_turn' }));
+  el.btnEndTurn.addEventListener('click', () => {
+    endTurnSelectionActive = true;
+    endTurnSubmissionPending = false;
+    endTurnDiscardIndexes.clear();
+    selectedCardIndexes.clear();
+    clearMovementSelection();
+    pendingMovementDestination = null;
+    paymentMode = false;
+    pendingSpecialDestination = null;
+    paymentContext = '';
+    renderHand();
+    renderMap();
+    renderCardControls();
+  });
 
   el.btnCloseCardPreview.addEventListener('click', closeCardPreview);
   el.overlayCardPreview.addEventListener('click', (event) => {

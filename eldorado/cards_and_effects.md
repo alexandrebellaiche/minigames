@@ -82,15 +82,16 @@ There are 18 marketplace card types, with 3 copies of each.
 ## General rules that affect card use
 
 1. You may play any number of cards on your turn, using them to move and/or to buy **up to one** marketplace card.
-2. For a normal landscape space, one card must match the space's colour/symbol and meet its power requirement. You cannot combine multiple cards to meet one space's power requirement.
+2. For a normal landscape space, one card must match the space's colour/symbol and meet its power requirement. You cannot combine multiple cards to meet one space's power requirement. Movement is through adjacent hexes and may go sideways or backward.
 3. Leftover power may be used to continue through adjacent spaces of the same terrain; subtract the power spent at each space.
-4. To enter rubble or a base camp, discard a number of cards equal to the number of symbols shown. The identities and colours of those cards do not matter. Cards used to enter a base camp are removed from the game; cards used for rubble go to the discard pile.
+4. To enter rubble or a base camp, discard a number of cards equal to the number of symbols shown. Each card counts as one regardless of its printed strength; the identities and colours do not matter. Cards used to enter a base camp are removed from the game; cards used for rubble go to the discard pile.
 5. Mountains and spaces occupied by any playing piece cannot be entered.
 6. For buying, cards with a coin symbol contribute their printed coin value; cards without one contribute half a coin each. You may combine cards to afford one purchase. The purchased card goes to your discard pile and cannot be used that turn.
-7. At the end of the turn, discard played cards that remain in play, then draw back up to 4 cards.
+7. At the end of the turn, discard played cards that remain in play, then decide separately for each card still in your hand whether to keep or discard it. Draw until you have 4 cards.
 
 ## Sources
 
+- Rules and setup references: [rulebook (PDF)](https://bghub.org/r/thequestforeldorado.pdf) · [official setup sheet (PDF)](https://teseraru.com/images/items/1183371/Quest_for_El_Dorado_Official_Setup_Sheet.pdf)
 - Ravensburger, *The Quest for El Dorado* rulebook (2017): https://cdn.1j1ju.com/medias/fc/6a/fa-the-quest-for-el-dorado-rulebook.pdf
 - Card-by-card base-game inventory and printed powers/costs: https://www.ludex.dev/quest-for-el-dorado/cards/
 - Component count and original 2017 edition inventory: https://boardgamegeek.com/boardgame/217372/the-quest-for-el-dorado

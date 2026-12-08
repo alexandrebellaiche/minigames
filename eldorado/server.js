@@ -7,13 +7,13 @@
  * Protocol (JSON over WebSocket):
  *   C->S {type:'join', name, mode ('ai'|'2p'), map, room?}
  *   S->C {type:'joined', playerId, color, roomId, state}
- *   C->S {type:'play_card', cardIndex, chosenSymbol?}
+ *   C->S {type:'play_card', cardIndex, chosenSymbol?, destination?}
  *   C->S {type:'toggle_buy', cardIndex}
  *   C->S {type:'buy_card', marketIndex}
  *   C->S {type:'free_pick', cardId}         (after Transmitter)
- *   C->S {type:'enter_special', cardIndexes}
+ *   C->S {type:'enter_special', cardIndexes, destination}
  *   C->S {type:'remove_cards', cardIndexes}
- *   C->S {type:'end_turn'}
+ *   C->S {type:'end_turn', discardCardIndexes}
  *   S->C {type:'state', state}             (broadcast after every change)
  *   S->C {type:'error', message}
  */
@@ -90,6 +90,59 @@ const STARTING_DECK_IDS = [
 /* ---------- preset maps (mimic the game's suggested routes) ---------- */
 
 const MAPS = {
+  homeStretch: {
+    name: 'Home Stretch',
+    desc: 'Inspired by the 1-star setup',
+    tiles: ['B', 'J', 'O', 'R', 'M', 'C', 'Jungle'],
+    difficulty: 'Beginner',
+    tilePositions: [
+      {q:0,r:0},{q:7,r:-5},{q:12,r:-3},{q:18,r:-3},{q:23,r:-2},{q:27,r:1},
+    ],
+    finishTileIndex: 5,
+    startPosition: {q:-3,r:0},
+    spaces: [
+      {id:'home-start',terrain:'jungle',power:0,label:'Start',gate:false},
+      {id:'home-1',terrain:'jungle',power:1,label:'Jungle',gate:false},
+      {id:'home-2',terrain:'river',power:1,label:'River',gate:false},
+      {id:'home-3',terrain:'village',power:1,label:'Village',gate:false},
+      {id:'home-4',terrain:'jungle',power:2,label:'Jungle',gate:false},
+      {id:'home-5',terrain:'rubble',power:2,label:'Rubble',gate:false},
+      {id:'home-6',terrain:'river',power:2,label:'River',gate:false},
+      {id:'home-7',terrain:'village',power:2,label:'Village',gate:false},
+      {id:'home-8',terrain:'jungle',power:3,label:'Jungle',gate:false},
+      {id:'home-9',terrain:'camp',power:1,label:'Base Camp',gate:false},
+      {id:'home-10',terrain:'river',power:3,label:'River',gate:false},
+      {id:'home-11',terrain:'village',power:3,label:'Village',gate:false},
+      {id:'dorado',terrain:'village',power:0,label:'EL DORADO',gate:true},
+    ],
+  },
+  windingPaths: {
+    name: 'Winding Paths',
+    desc: 'Inspired by the 2-star setup',
+    tiles: ['B', 'I', 'F', 'G', 'C', 'Z', 'Jungle'],
+    difficulty: 'Standard',
+    tilePositions: [
+      {q:0,r:0},{q:7,r:-5},{q:12,r:-6},{q:12,r:0},{q:19,r:-6},{q:24,r:-6},
+    ],
+    finishTileIndex: 5,
+    startPosition: {q:-3,r:0},
+    spaces: [
+      {id:'winding-start',terrain:'jungle',power:0,label:'Start',gate:false},
+      {id:'winding-1',terrain:'jungle',power:1,label:'Jungle',gate:false},
+      {id:'winding-2',terrain:'river',power:1,label:'River',gate:false},
+      {id:'winding-3',terrain:'village',power:1,label:'Village',gate:false},
+      {id:'winding-4',terrain:'jungle',power:2,label:'Jungle',gate:false},
+      {id:'winding-5',terrain:'rubble',power:2,label:'Rubble',gate:false},
+      {id:'winding-6',terrain:'river',power:2,label:'River',gate:false},
+      {id:'winding-7',terrain:'village',power:2,label:'Village',gate:false},
+      {id:'winding-8',terrain:'camp',power:1,label:'Base Camp',gate:false},
+      {id:'winding-9',terrain:'jungle',power:3,label:'Jungle',gate:false},
+      {id:'winding-10',terrain:'river',power:3,label:'River',gate:false},
+      {id:'winding-11',terrain:'village',power:3,label:'Village',gate:false},
+      {id:'winding-12',terrain:'jungle',power:4,label:'Jungle',gate:false},
+      {id:'dorado',terrain:'village',power:0,label:'EL DORADO',gate:true},
+    ],
+  },
   classic: {
     name: 'Over the River and Through the Woods',
     desc: 'Beginner — a winding starter inspired by the finalized layouts',
@@ -246,18 +299,15 @@ function terrainFor(space) {
   return TERRAIN[space.terrain];
 }
 
-function hexDistance(a, b) {
-  return Math.max(Math.abs(a.q - b.q), Math.abs(a.r - b.r), Math.abs(a.q + a.r - b.q - b.r));
-}
-
 function routeForMap(map) {
   const tilePositions = map.tilePositions || [];
-  const cells = new Set();
-  tilePositions.forEach((center) => {
+  const cells = new Map();
+  tilePositions.forEach((center, tileIndex) => {
     for (let q = -3; q <= 3; q++) {
       for (let r = -3; r <= 3; r++) {
         if (Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r)) <= 3) {
-          cells.add(`${center.q + q},${center.r + r}`);
+          const coordinate = { q: center.q + q, r: center.r + r, tileIndex };
+          cells.set(`${coordinate.q},${coordinate.r}`, coordinate);
         }
       }
     }
@@ -268,7 +318,13 @@ function routeForMap(map) {
   const finishTile = tilePositions[finishTileIndex] || tilePositions[0] || { q: 0, r: 0 };
   for (const rOffset of [-2, -1, 0]) {
     const qOffset = 1 - rOffset;
-    cells.add(`${finishTile.q + qOffset},${finishTile.r + 3 + rOffset}`);
+    const coordinate = {
+      q: finishTile.q + qOffset,
+      r: finishTile.r + 3 + rOffset,
+      tileIndex: tilePositions.length,
+      endTile: true,
+    };
+    cells.set(`${coordinate.q},${coordinate.r}`, coordinate);
   }
 
   const firstTile = tilePositions[0] || { q: 0, r: 0 };
@@ -319,7 +375,48 @@ function routeForMap(map) {
     gate: false,
   }));
 
-  return { coordinates, spaces };
+  const routeSpacesByCoordinate = new Map(coordinates.map((coordinate, index) => [
+    `${coordinate.q},${coordinate.r}`,
+    { ...spaces[index], routeIndex: index },
+  ]));
+  const boardSpaces = [...cells.values()].map((coordinate) => {
+    const key = `${coordinate.q},${coordinate.r}`;
+    const routeSpace = routeSpacesByCoordinate.get(key);
+    if (routeSpace) return { ...coordinate, ...routeSpace };
+
+    const terrainSeed = Math.abs(
+      coordinate.q * 37 + coordinate.r * 19 + coordinate.tileIndex * 13,
+    ) % 100;
+    const terrain = coordinate.endTile
+      ? map.tiles.at(-1)?.toLowerCase() === 'water' ? 'river' : 'jungle'
+      : terrainSeed < 61 ? 'jungle'
+      : terrainSeed < 76 ? 'river'
+        : terrainSeed < 91 ? 'village'
+          : terrainSeed < 96 ? 'rubble'
+            : terrainSeed < 99 ? 'mountain' : 'camp';
+    return {
+      ...coordinate,
+      id: `off-route-${coordinate.q}-${coordinate.r}`,
+      terrain,
+      power: terrain === 'mountain' ? 0 : 1,
+      label: terrain === 'camp' ? 'Base Camp' : terrain[0].toUpperCase() + terrain.slice(1),
+      gate: false,
+    };
+  });
+  const spaceIndexByCoordinate = new Map(boardSpaces.map((space, index) => [
+    `${space.q},${space.r}`,
+    index,
+  ]));
+  const routeSpaceIndices = coordinates.map(coordinate =>
+    spaceIndexByCoordinate.get(`${coordinate.q},${coordinate.r}`),
+  );
+  boardSpaces.forEach((space, index) => {
+    space.neighbors = directions
+      .map(([dq, dr]) => spaceIndexByCoordinate.get(`${space.q + dq},${space.r + dr}`))
+      .filter(neighbor => neighbor !== undefined);
+  });
+
+  return { coordinates, spaces, boardSpaces, routeSpaceIndices };
 }
 
 function symbolChar(sym) {
@@ -336,16 +433,19 @@ class Game {
     const mapRoute = routeForMap(MAPS[mapKey]);
     this.route = mapRoute.spaces;
     this.routeCoordinates = mapRoute.coordinates;
+    this.boardSpaces = mapRoute.boardSpaces;
+    this.routeSpaceIndices = mapRoute.routeSpaceIndices;
     this.players = players.map((p, i) => ({
       id: p.id,
       name: p.name,
       color: p.color,
       isAI: p.isAI,
-      pos: 0,
+      pos: this.routeSpaceIndices[0],
       deck: shuffle(STARTING_DECK_IDS.map(id => newCard(id))),
       hand: [],
       discard: [],
       played: [],
+      removed: [],
       blockades: 0,
     }));
     this.currentIndex = 0;
@@ -361,6 +461,7 @@ class Game {
     this.freePick = null; // {playerIndex} when Transmitter awaits a pick
     this.pendingRemoval = null;
     this.message = 'Expedition begins.';
+    this.lastMovement = null;
 
     this.initMarket();
     this.players.forEach(p => this.drawCards(p, 4));
@@ -423,64 +524,112 @@ class Game {
     return this.players.some(other => other.pos === pos);
   }
 
-  movementRange(p, card, chosenSymbol = card.symbol) {
-    let pos = p.pos;
-    let power = card.power;
-    const path = [];
-    while (pos < this.route.length - 1) {
-      if (hexDistance(this.routeCoordinates[pos], this.routeCoordinates[pos + 1]) !== 1) break;
-      const next = this.route[pos + 1];
-      if (next.terrain === 'mountain') break;
-      if (this.occupied(pos + 1)) break;
-      if (next.terrain === 'rubble' || next.terrain === 'camp') break;
-      const t = terrainFor(next);
-      if (next.power > 0) {
-        if (!t.any && chosenSymbol !== t.req) break;
-        if (power < next.power) break;
-        power -= next.power;
+  adjacentSpaces(pos) {
+    return this.boardSpaces[pos]?.neighbors || [];
+  }
+
+  movementPaths(p, card, chosenSymbol = card.symbol) {
+    const destinations = new Map();
+    const bestRemaining = new Map([[p.pos, card.power]]);
+    const queue = [{ pos: p.pos, remaining: card.power, path: [] }];
+    for (let head = 0; head < queue.length; head++) {
+      const current = queue[head];
+      for (const destination of this.adjacentSpaces(current.pos)) {
+        const next = this.boardSpaces[destination];
+        if (
+          this.occupied(destination) ||
+          next.terrain === 'mountain' ||
+          next.terrain === 'rubble' ||
+          next.terrain === 'camp'
+        ) continue;
+
+        const cost = next.gate ? 0 : next.power;
+        if (current.remaining < cost) continue;
+        if (cost > 0 && terrainFor(next).req !== chosenSymbol) continue;
+
+        const path = [...current.path, destination];
+        const previousPath = destinations.get(destination);
+        if (!previousPath || path.length < previousPath.length) {
+          destinations.set(destination, path);
+        }
+        if (next.gate) continue;
+
+        const remaining = current.remaining - cost;
+        if ((bestRemaining.get(destination) ?? -1) >= remaining) continue;
+        bestRemaining.set(destination, remaining);
+        queue.push({ pos: destination, remaining, path });
       }
-      pos++;
-      path.push(pos);
-      if (next.gate) break;
     }
-    return { pos, steps: path.length, path };
+    return [...destinations].map(([destination, path]) => ({ destination, path }));
+  }
+
+  nativeDestinations(p) {
+    return this.adjacentSpaces(p.pos).filter(index =>
+      !this.occupied(index) && this.boardSpaces[index].terrain !== 'mountain'
+    );
+  }
+
+  specialDestinations(p) {
+    return this.adjacentSpaces(p.pos).filter(index =>
+      !this.occupied(index) &&
+      ['rubble', 'camp'].includes(this.boardSpaces[index].terrain) &&
+      p.hand.length >= this.boardSpaces[index].power
+    );
   }
 
   nativeDestination(p) {
-    const target = p.pos + 1;
-    if (target >= this.route.length) return null;
-    if (hexDistance(this.routeCoordinates[p.pos], this.routeCoordinates[target]) !== 1) return null;
-    if (this.occupied(target) || this.route[target].terrain === 'mountain') return null;
-    return target;
+    const destinations = this.nativeDestinations(p);
+    return destinations[0] ?? null;
+  }
+
+  distancesToGate() {
+    const distances = new Map();
+    const queue = [];
+    this.boardSpaces.forEach((space, index) => {
+      if (space.gate) {
+        distances.set(index, 0);
+        queue.push(index);
+      }
+    });
+    for (let head = 0; head < queue.length; head++) {
+      const current = queue[head];
+      for (const neighbor of this.adjacentSpaces(current)) {
+        if (
+          this.boardSpaces[neighbor].terrain === 'mountain' ||
+          distances.has(neighbor)
+        ) continue;
+        distances.set(neighbor, distances.get(current) + 1);
+        queue.push(neighbor);
+      }
+    }
+    return distances;
   }
 
   movementOptionsFor(p) {
     const options = [];
     p.hand.forEach((card, cardIndex) => {
       if (card.id === 'native') {
-        const destination = this.nativeDestination(p);
-        if (destination !== null) {
+        this.nativeDestinations(p).forEach(destination => {
           options.push({
             cardIndex,
             cardName: card.name,
             destination,
             path: [destination],
           });
-        }
+        });
         return;
       }
       if (card.action) return;
 
       const symbols = card.symbol === 'wild' ? ['machete', 'paddle', 'coin'] : [card.symbol];
       symbols.forEach(symbol => {
-        const movement = this.movementRange(p, card, symbol);
-        movement.path.forEach((destination, pathIndex) => {
+        this.movementPaths(p, card, symbol).forEach(({ destination, path }) => {
           options.push({
             cardIndex,
             cardName: card.name,
             symbol,
             destination,
-            path: movement.path.slice(0, pathIndex + 1),
+            path,
           });
         });
       });
@@ -493,17 +642,22 @@ class Game {
     if (!card || card.action) return null;
     if (card.symbol === 'wild' && !['machete', 'paddle', 'coin'].includes(chosenSymbol)) return null;
     const movementSymbol = card.symbol === 'wild' ? chosenSymbol : card.symbol;
-    const movement = this.movementRange(p, card, movementSymbol);
-    const pathIndex = destination === undefined
-      ? movement.path.length - 1
-      : movement.path.indexOf(destination);
-    if (pathIndex < 0) return null;
-    const pos = movement.path[pathIndex];
-    const steps = pathIndex + 1;
+    const paths = this.movementPaths(p, card, movementSymbol);
+    const movement = destination === undefined
+      ? paths.sort((a, b) => b.path.length - a.path.length)[0]
+      : paths.find(option => option.destination === destination);
+    if (!movement) return null;
+    const pos = movement.destination;
+    const steps = movement.path.length;
+    this.lastMovement = {
+      playerIndex: this.players.indexOf(p),
+      path: movement.path,
+    };
 
     p.hand.splice(cardIndex, 1);
-    const space = this.route[pos];
+    const space = this.boardSpaces[pos];
     if (card.oneUse) {
+      p.removed.push(card);
       this.message = `${card.name} removed from the game after moving ${steps} space(s).`;
     } else {
       p.played.push(card);
@@ -514,7 +668,7 @@ class Game {
     return { pos, steps };
   }
 
-  enterSpecialSpace(playerIndex, cardIndexes) {
+  enterSpecialSpace(playerIndex, cardIndexes, destination) {
     const p = this.players[playerIndex];
     if (playerIndex !== this.currentIndex || this.gameOver || this.freePick !== null || this.pendingRemoval) {
       return { ok: false, error: 'Cannot enter that space now.' };
@@ -523,10 +677,10 @@ class Game {
       return { ok: false, error: 'Switch to Play & Move phase to move.' };
     }
     if (!Array.isArray(cardIndexes)) return { ok: false, error: 'Select cards to spend.' };
-    const targetIndex = p.pos + 1;
-    const target = this.route[targetIndex];
-    if (target && hexDistance(this.routeCoordinates[p.pos], this.routeCoordinates[targetIndex]) !== 1) {
-      return { ok: false, error: 'The next space is not adjacent.' };
+    const targetIndex = destination;
+    const target = Number.isInteger(targetIndex) ? this.boardSpaces[targetIndex] : null;
+    if (!target || !this.adjacentSpaces(p.pos).includes(targetIndex)) {
+      return { ok: false, error: 'That space is not adjacent.' };
     }
     if (!target || !['rubble', 'camp'].includes(target.terrain)) {
       return { ok: false, error: 'The next space does not require cards.' };
@@ -539,7 +693,9 @@ class Game {
     }
     const spent = indexes.sort((a, b) => b - a).map(index => p.hand.splice(index, 1)[0]);
     if (target.terrain === 'rubble') p.discard.push(...spent);
+    else p.removed.push(...spent);
     p.pos = targetIndex;
+    this.lastMovement = { playerIndex, path: [targetIndex] };
     this.message = target.terrain === 'camp'
       ? 'Entered Base Camp — cards spent were removed from the game.'
       : 'Entered Rubble — cards spent were discarded.';
@@ -558,7 +714,7 @@ class Game {
     if (indexes.length !== cardIndexes.length || indexes.length > pending.max || indexes.some(index => !Number.isInteger(index) || index < 0 || index >= p.hand.length)) {
       return { ok: false, error: `Remove up to ${pending.max} card(s).` };
     }
-    indexes.sort((a, b) => b - a).forEach(index => p.hand.splice(index, 1));
+    indexes.sort((a, b) => b - a).forEach(index => p.removed.push(p.hand.splice(index, 1)[0]));
     this.pendingRemoval = null;
     this.message = indexes.length
       ? `Removed ${indexes.length} card(s) from the game.`
@@ -569,11 +725,12 @@ class Game {
 
   /* ---------- actions ---------- */
 
-  playActionCard(p, cardIndex) {
+  playActionCard(p, cardIndex, destination) {
     const card = p.hand[cardIndex];
     if (!card || !card.action) return false;
     p.hand.splice(cardIndex, 1);
-    if (!card.oneUse) p.played.push(card);
+    if (card.oneUse) p.removed.push(card);
+    else p.played.push(card);
 
     switch (card.id) {
       case 'scientist':
@@ -600,10 +757,11 @@ class Game {
         break;
       case 'native': {
         const p2 = this.players[this.currentIndex];
-        const target = this.nativeDestination(p2);
+        const target = destination === undefined ? this.nativeDestination(p2) : destination;
         if (target !== null) {
           p2.pos = target;
-          if (this.route[target].gate) this.reachElDorado(p2);
+          this.lastMovement = { playerIndex: this.currentIndex, path: [target] };
+          if (this.boardSpaces[target].gate) this.reachElDorado(p2);
           else this.message = `${card.name}: moved 1 space.`;
         } else {
           this.message = `${card.name}: nowhere to move.`;
@@ -627,11 +785,11 @@ class Game {
     let ok = true;
     let error = null;
     if (card.action) {
-      if (card.id === 'native' && destination !== undefined && destination !== this.nativeDestination(p)) {
+      if (card.id === 'native' && destination !== undefined && !this.nativeDestinations(p).includes(destination)) {
         ok = false;
         error = 'That destination is not reachable with Native.';
       } else {
-        this.playActionCard(p, cardIndex);
+        this.playActionCard(p, cardIndex, destination);
       }
     } else {
       const res = this.playMovementCard(p, cardIndex, chosenSymbol, destination);
@@ -758,18 +916,29 @@ class Game {
 
   /* ---------- turn flow ---------- */
 
-  endTurn(playerIndex) {
+  endTurn(playerIndex, discardCardIndexes) {
     if (playerIndex !== this.currentIndex) return { ok: false, error: 'Not your turn.' };
     if (this.gameOver || this.freePick !== null || this.pendingRemoval) return { ok: false, error: 'Resolve the current card effect first.' };
     const p = this.players[this.currentIndex];
-    p.discard.push(...p.hand, ...p.played);
-    p.hand = [];
+    if (
+      !Array.isArray(discardCardIndexes) ||
+      new Set(discardCardIndexes).size !== discardCardIndexes.length ||
+      discardCardIndexes.some(index => !Number.isInteger(index) || index < 0 || index >= p.hand.length)
+    ) return { ok: false, error: 'Choose valid cards to discard.' };
+    const discardIndexes = new Set(discardCardIndexes);
+    const discardedCards = p.hand.filter((_, index) => discardIndexes.has(index));
+    p.hand = p.hand.filter((_, index) => !discardIndexes.has(index));
+    p.discard.push(...p.played, ...discardedCards);
     p.played = [];
+    const keptCount = p.hand.length;
     this.coins = 0;
     this.buyCandidates = [];
     this.buyUsed = false;
     this.freePick = null;
 
+    this.drawCards(p, Math.max(0, 4 - p.hand.length));
+    const discardedLabel = `unused card${discardedCards.length === 1 ? '' : 's'}`;
+    const endedTurnMessage = `${p.name} kept ${keptCount} and discarded ${discardedCards.length} ${discardedLabel}.`;
     this.currentIndex = (this.currentIndex + 1) % this.players.length;
 
     if (this.finalRound && this.currentIndex === 0) {
@@ -778,8 +947,7 @@ class Game {
     }
 
     this.phase = 'movement';
-    this.drawCards(p, 4);
-    this.message = `Player ${this.currentIndex + 1} (${this.players[this.currentIndex].name})'s turn.`;
+    this.message = `${endedTurnMessage} Player ${this.currentIndex + 1} (${this.players[this.currentIndex].name})'s turn.`;
     this.broadcast();
 
     if (this.players[this.currentIndex].isAI && !this.gameOver) {
@@ -830,7 +998,14 @@ class Game {
     while (safety++ < 50) {
       const actionIndex = p.hand.findIndex(card => card.action);
       if (actionIndex >= 0) {
-        this.playActionCard(p, actionIndex);
+        const actionCard = p.hand[actionIndex];
+        const distances = this.distancesToGate();
+        const nativeTarget = actionCard.id === 'native'
+          ? this.nativeDestinations(p).sort((a, b) =>
+            (distances.get(a) ?? Infinity) - (distances.get(b) ?? Infinity)
+          )[0]
+          : undefined;
+        this.playActionCard(p, actionIndex, nativeTarget);
         if (this.pendingRemoval) this.removeCards(this.currentIndex, []);
         if (this.freePick === this.currentIndex) {
           const pick = this.availableMarketPiles()
@@ -848,34 +1023,34 @@ class Game {
         continue;
       }
 
-      // try best movement
-      let bestIdx = -1, bestSteps = 0, bestSymbol;
-      p.hand.forEach((card, i) => {
-        const symbols = card.symbol === 'wild' ? ['machete', 'paddle', 'coin'] : [card.symbol];
-        symbols.forEach(symbol => {
-          const r = this.movementRange(p, card, symbol);
-          if (r.steps > bestSteps) {
-            bestSteps = r.steps;
-            bestIdx = i;
-            bestSymbol = symbol;
-          }
-        });
-      });
-      if (bestIdx >= 0) {
-        this.playMovementCard(p, bestIdx, bestSymbol);
+      const distances = this.distancesToGate();
+      const currentDistance = distances.get(p.pos) ?? Infinity;
+      const movementOptions = this.movementOptionsFor(p)
+        .filter(option => p.hand[option.cardIndex]?.id !== 'native')
+        .filter(option => (distances.get(option.destination) ?? Infinity) < currentDistance)
+        .sort((a, b) =>
+          (distances.get(a.destination) ?? Infinity) - (distances.get(b.destination) ?? Infinity) ||
+          b.path.length - a.path.length
+        );
+      if (movementOptions.length > 0) {
+        const option = movementOptions[0];
+        this.playMovementCard(p, option.cardIndex, option.symbol, option.destination);
         this.broadcast();
         if (this.gameOver) return;
         continue;
       }
 
-      const next = this.route[p.pos + 1];
-      if (
-        next &&
-        !this.occupied(p.pos + 1) &&
-        ['rubble', 'camp'].includes(next.terrain) &&
-        p.hand.length >= next.power
-      ) {
-        this.enterSpecialSpace(this.currentIndex, Array.from({ length: next.power }, (_, i) => i));
+      const specialDestination = this.specialDestinations(p)
+        .filter(destination => p.hand.length >= this.boardSpaces[destination].power)
+        .filter(destination => (distances.get(destination) ?? Infinity) < currentDistance)
+        .sort((a, b) => (distances.get(a) ?? Infinity) - (distances.get(b) ?? Infinity))[0];
+      if (specialDestination !== undefined) {
+        const cost = this.boardSpaces[specialDestination].power;
+        this.enterSpecialSpace(
+          this.currentIndex,
+          Array.from({ length: cost }, (_, index) => index),
+          specialDestination,
+        );
         continue;
       }
       break;
@@ -908,7 +1083,7 @@ class Game {
       }
     }
 
-    this.endTurn(this.currentIndex);
+    this.endTurn(this.currentIndex, p.hand.map((_, index) => index));
   }
 
   /* ---------- state for client ---------- */
@@ -924,11 +1099,18 @@ class Game {
       finishTileIndex: MAPS[this.mapKey].finishTileIndex,
       startPosition: MAPS[this.mapKey].startPosition,
       routeCoordinates: this.routeCoordinates,
+      boardSpaces: this.boardSpaces,
       movementOptions: this.movementOptionsFor(this.players[this.currentIndex]),
+      specialDestinations: this.specialDestinations(this.players[this.currentIndex]),
+      lastMovement: this.lastMovement && {
+        playerIndex: this.lastMovement.playerIndex,
+        path: [...this.lastMovement.path],
+      },
       players: this.players.map(pl => ({
         id: pl.id, name: pl.name, color: pl.color, isAI: pl.isAI,
         pos: pl.pos, handSize: pl.hand.length, deckSize: pl.deck.length, discardSize: pl.discard.length,
         discards: pl.discard.map(c => ({ id: c.id, name: c.name, symbol: c.symbol, power: c.power, cost: c.cost })),
+        removed: pl.removed.map(c => ({ id: c.id, name: c.name, symbol: c.symbol, power: c.power, cost: c.cost })),
         blockades: pl.blockades,
       })),
       currentIndex: this.currentIndex,
@@ -956,13 +1138,17 @@ class Game {
 
   broadcast() {
     const r = rooms.get(this.roomId);
-    if (!r) return; // room was closed (e.g. all clients disconnected)
+    if (!r) {
+      this.lastMovement = null;
+      return;
+    }
     const state = this.clientState();
     r.clients.forEach(ws => {
       const me = r.playerByWs.get(ws);
       const personal = { ...state, you: me };
       if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'state', state: personal }));
     });
+    this.lastMovement = null;
   }
 }
 
@@ -1026,6 +1212,7 @@ const server = http.createServer((req, res) => {
     '/eldorado/style.css': 'eldorado/style.css',
     '/eldorado/game.js': 'eldorado/game.js',
     '/eldorado/DESIGN.md': 'eldorado/DESIGN.md',
+    '/eldorado/artwork/card-back.png': 'eldorado/artwork/card-back.png',
     '/eldorado/artwork/terrains/coin.png': 'eldorado/artwork/terrains/coin.png',
     '/eldorado/artwork/terrains/machete.png': 'eldorado/artwork/terrains/machete.png',
     '/eldorado/artwork/terrains/paddle.png': 'eldorado/artwork/terrains/paddle.png',
@@ -1163,7 +1350,7 @@ wss.on('connection', (ws) => {
       const res = game.freePickCard(pi, msg.cardId);
       if (!res.ok) ws.send(JSON.stringify({ type: 'error', error: res.error }));
     } else if (type === 'enter_special') {
-      const res = game.enterSpecialSpace(pi, msg.cardIndexes);
+      const res = game.enterSpecialSpace(pi, msg.cardIndexes, msg.destination);
       if (!res.ok) ws.send(JSON.stringify({ type: 'error', error: res.error }));
     } else if (type === 'remove_cards') {
       const res = game.removeCards(pi, msg.cardIndexes);
@@ -1174,7 +1361,7 @@ wss.on('connection', (ws) => {
         game.broadcast();
       }
     } else if (type === 'end_turn') {
-      const res = game.endTurn(pi);
+      const res = game.endTurn(pi, msg.discardCardIndexes);
       if (!res.ok) ws.send(JSON.stringify({ type: 'error', error: res.error }));
     }
   });

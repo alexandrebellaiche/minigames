@@ -6,8 +6,8 @@
 - Jungle=machete/green, River=paddle/blue, Village=coin/yellow.
 - Enter a space with a matching card whose power >= space cost; leftover power carries across adjacent same-terrain spaces.
 - Cards cannot be combined to pay for one space.
-- Rubble takes any cards and sends them to the discard pile; Base Camp removes its payment cards from the game (deck thinning).
-- Turn: play any number of cards to move and/or buy **one** card; discard played cards; draw back to 4.
+- Rubble requires discarding a number of cards equal to its power; each card counts as one regardless of its printed strength. Base Camp removes its payment cards from the game (deck thinning).
+- Turn: play any number of cards to move and/or buy **one** card; then choose individually which unused cards to keep or discard. Played cards are discarded, and the player draws until they have 4 cards.
 - Coin cards = full coin value for buying; all other cards = ½ coin; no change.
 - First to El Dorado triggers the final round; ties broken by blockades (deferred).
 
@@ -21,21 +21,26 @@
 - Solo mode plays against a simple server-side AI that takes its turns automatically.
 
 ### Client model
-- Thin client: renders the state it receives from the server; user clicks are sent as intent messages (`play_card`, `buy_card`, `toggle_buy`, `enter_special`, `remove_cards`, `free_pick`, `end_turn`).
+- Thin client: renders the state it receives from the server; user clicks are sent as intent messages (`play_card`, `buy_card`, `toggle_buy`, `enter_special`, `remove_cards`, `free_pick`, and `end_turn` with the indexes of cards to discard).
 - Connection screens handle name entry, mode selection (AI / 2-player), map selection, and room join.
-- A draw-deck stack sits at the end of the local player’s hand. Its visible stack depth grows with the number of cards remaining in the draw deck, and its face displays that count.
+- The draw deck uses `artwork/card-back.png`; the draw, discard, and removed-from-play piles match the hand-card height.
 - The server checks that the requesting player owns the active turn before it accepts card play, purchase selection, buying, special-space entry, card removal, or turn-end intents.
 
 ### Maps
-- Five preset linear routes inspired by layouts in `map_design`: **Over the River and Through the Woods** (beginner), **Short and Sweet** (standard), **Take Out the Trash** (advanced), **The Isthmus** (expert), and **The River Delta** (expert).
-- Each preset places its start on the outer edge of the first 37-space hex tile and renders that space as a marked entrance. The client joins side-aligned tile clusters into a continuous board, with explicit axial placements for winding layouts and a three-space finish tile; server-side movement remains linear.
-- Each route ends at the gate to El Dorado. Route is chosen when the room is created.
+- Seven preset boards: **Home Stretch** (default, inspired by the 1-star setup), **Winding Paths** (inspired by the 2-star setup), **Over the River and Through the Woods** (beginner), **Short and Sweet** (standard), **Take Out the Trash** (advanced), **The Isthmus** (expert), and **The River Delta** (expert).
+- Each preset places its start on the outer edge of the first 37-space hex tile and renders that space as a marked entrance. Axial tile placements and a three-space finish tile define the playable board; movement uses adjacent hexes and may go sideways or backward.
+- Every reachable destination is highlighted with a gentle scale-breathe animation that does not alter its color. Each board ends at the gate to El Dorado and is chosen when the room is created.
+
+### Useful resources
+- Rules: [The Quest for El Dorado rulebook (PDF)](https://bghub.org/r/thequestforeldorado.pdf)
+- Setups: [Official setup sheet (PDF)](https://teseraru.com/images/items/1183371/Quest_for_El_Dorado_Official_Setup_Sheet.pdf)
 
 ### Card interaction
 - Movement cards: clicking plays the card immediately (no preview needed).
 - Action cards and wild cards: click opens a preview overlay with rule text and a play button.
 - Market cards: click buys (or takes for free during Transmitter) directly.
-- A draw-deck stack sits at the end of the local player’s hand. Its visible stack depth grows with the number of cards remaining in the draw deck, and its face displays that count.
+- At turn end, choose individually which unused cards to keep or discard; played cards are discarded automatically, then draw until the hand contains four cards.
+- One-use cards, Scientist removals, and Base Camp payment cards are tracked in the removed-from-play pile.
 
 ### Action cards (implemented in this release)
 - **Scientist**: draw 1 card, then optionally remove 1 card from hand.
@@ -44,7 +49,7 @@
 - **Compass**: draw 3 cards.
 - **Travel Log**: draw 2 cards, then optionally remove up to 2 cards from hand.
 - **Native**: move 1 space ignoring terrain requirements (not onto mountain or occupied space).
-- Only cards with a one-use effect are removed from the game after use; Cartographer and Native are discarded normally.
+- One-use cards, cards removed by Scientists/Travel Logs, and Base Camp payments go to the removed-from-play pile. Cartographer and Native are discarded normally.
 
 ### Scope (this release)
 - Networked 2-player (same room, alternating turns)
