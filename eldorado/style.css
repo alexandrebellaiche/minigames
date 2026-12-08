@@ -563,7 +563,8 @@ h1 {
     --hex-width: 32px;
     --hex-height: 38px;
     --tile-padding: 18px;
-    --tile-gap: 12px;
+    --tile-gap: 2px;
+    min-height: 300px;
   }
 
   .hex .symbol,
