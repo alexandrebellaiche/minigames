@@ -250,33 +250,76 @@ function hexDistance(a, b) {
   return Math.max(Math.abs(a.q - b.q), Math.abs(a.r - b.r), Math.abs(a.q + a.r - b.q - b.r));
 }
 
-function routeCoordinatesFor(map) {
-  const firstTile = map.tilePositions[0] || { q: 0, r: 0 };
-  const startPosition = map.startPosition || { q: -3, r: 0 };
+function routeForMap(map) {
+  const tilePositions = map.tilePositions || [];
+  const cells = new Set();
+  tilePositions.forEach((center) => {
+    for (let q = -3; q <= 3; q++) {
+      for (let r = -3; r <= 3; r++) {
+        if (Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r)) <= 3) {
+          cells.add(`${center.q + q},${center.r + r}`);
+        }
+      }
+    }
+  });
   const finishTileIndex = Number.isInteger(map.finishTileIndex)
     ? map.finishTileIndex
-    : map.tilePositions.length - 1;
-  const finishTile = map.tilePositions[finishTileIndex] || firstTile;
-  const goal = { q: finishTile.q + 2, r: finishTile.r + 2 };
-  const directions = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
-  const coordinates = [{
-    q: firstTile.q + startPosition.q,
-    r: firstTile.r + startPosition.r,
-  }];
-  const visited = new Set([`${coordinates[0].q},${coordinates[0].r}`]);
-
-  while (coordinates.length < map.spaces.length) {
-    const current = coordinates[coordinates.length - 1];
-    const next = directions
-      .map(([dq, dr]) => ({ q: current.q + dq, r: current.r + dr }))
-      .filter(coordinate => !visited.has(`${coordinate.q},${coordinate.r}`))
-      .sort((a, b) => hexDistance(a, goal) - hexDistance(b, goal))[0];
-    if (!next) throw new Error(`Could not create an adjacent route for ${map.name}.`);
-    coordinates.push(next);
-    visited.add(`${next.q},${next.r}`);
+    : tilePositions.length - 1;
+  const finishTile = tilePositions[finishTileIndex] || tilePositions[0] || { q: 0, r: 0 };
+  for (const rOffset of [-2, -1, 0]) {
+    const qOffset = 1 - rOffset;
+    cells.add(`${finishTile.q + qOffset},${finishTile.r + 3 + rOffset}`);
   }
 
-  return coordinates;
+  const firstTile = tilePositions[0] || { q: 0, r: 0 };
+  const startPosition = map.startPosition || { q: -3, r: 0 };
+  const start = { q: firstTile.q + startPosition.q, r: firstTile.r + startPosition.r };
+  const goal = { q: finishTile.q + 2, r: finishTile.r + 2 };
+  const startKey = `${start.q},${start.r}`;
+  const goalKey = `${goal.q},${goal.r}`;
+  const directions = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
+  const previous = new Map([[startKey, null]]);
+  const queue = [start];
+  for (let head = 0; head < queue.length && !previous.has(goalKey); head++) {
+    const current = queue[head];
+    for (const [dq, dr] of directions) {
+      const next = { q: current.q + dq, r: current.r + dr };
+      const key = `${next.q},${next.r}`;
+      if (cells.has(key) && !previous.has(key)) {
+        previous.set(key, `${current.q},${current.r}`);
+        queue.push(next);
+      }
+    }
+  }
+  if (!previous.has(goalKey)) throw new Error(`Could not connect the route for ${map.name}.`);
+
+  const coordinates = [];
+  for (let key = goalKey; key; key = previous.get(key)) {
+    const [q, r] = key.split(',').map(Number);
+    coordinates.push({ q, r });
+  }
+  coordinates.reverse();
+
+  if (coordinates.length < map.spaces.length) {
+    throw new Error(`The route for ${map.name} has fewer hexes than route spaces.`);
+  }
+
+  const routeSpacesByIndex = new Map();
+  map.spaces.forEach((space, routeIndex) => {
+    const pathIndex = map.spaces.length <= 1
+      ? 0
+      : Math.round(routeIndex * (coordinates.length - 1) / (map.spaces.length - 1));
+    routeSpacesByIndex.set(pathIndex, space);
+  });
+  const spaces = coordinates.map((coordinate, pathIndex) => routeSpacesByIndex.get(pathIndex) || ({
+    id: `trail-${pathIndex}`,
+    terrain: 'jungle',
+    power: 1,
+    label: 'Jungle',
+    gate: false,
+  }));
+
+  return { coordinates, spaces };
 }
 
 function symbolChar(sym) {
@@ -290,8 +333,9 @@ class Game {
     this.roomId = roomId;
     this.mode = mode; // 'ai' | '2p'
     this.mapKey = mapKey;
-    this.route = MAPS[mapKey].spaces;
-    this.routeCoordinates = routeCoordinatesFor(MAPS[mapKey]);
+    const mapRoute = routeForMap(MAPS[mapKey]);
+    this.route = mapRoute.spaces;
+    this.routeCoordinates = mapRoute.coordinates;
     this.players = players.map((p, i) => ({
       id: p.id,
       name: p.name,
@@ -382,7 +426,7 @@ class Game {
   movementRange(p, card, chosenSymbol = card.symbol) {
     let pos = p.pos;
     let power = card.power;
-    let steps = 0;
+    const path = [];
     while (pos < this.route.length - 1) {
       if (hexDistance(this.routeCoordinates[pos], this.routeCoordinates[pos + 1]) !== 1) break;
       const next = this.route[pos + 1];
@@ -396,19 +440,66 @@ class Game {
         power -= next.power;
       }
       pos++;
-      steps++;
+      path.push(pos);
       if (next.gate) break;
     }
-    return { pos, steps };
+    return { pos, steps: path.length, path };
   }
 
-  playMovementCard(p, cardIndex, chosenSymbol) {
+  nativeDestination(p) {
+    const target = p.pos + 1;
+    if (target >= this.route.length) return null;
+    if (hexDistance(this.routeCoordinates[p.pos], this.routeCoordinates[target]) !== 1) return null;
+    if (this.occupied(target) || this.route[target].terrain === 'mountain') return null;
+    return target;
+  }
+
+  movementOptionsFor(p) {
+    const options = [];
+    p.hand.forEach((card, cardIndex) => {
+      if (card.id === 'native') {
+        const destination = this.nativeDestination(p);
+        if (destination !== null) {
+          options.push({
+            cardIndex,
+            cardName: card.name,
+            destination,
+            path: [destination],
+          });
+        }
+        return;
+      }
+      if (card.action) return;
+
+      const symbols = card.symbol === 'wild' ? ['machete', 'paddle', 'coin'] : [card.symbol];
+      symbols.forEach(symbol => {
+        const movement = this.movementRange(p, card, symbol);
+        movement.path.forEach((destination, pathIndex) => {
+          options.push({
+            cardIndex,
+            cardName: card.name,
+            symbol,
+            destination,
+            path: movement.path.slice(0, pathIndex + 1),
+          });
+        });
+      });
+    });
+    return options;
+  }
+
+  playMovementCard(p, cardIndex, chosenSymbol, destination) {
     const card = p.hand[cardIndex];
     if (!card || card.action) return null;
     if (card.symbol === 'wild' && !['machete', 'paddle', 'coin'].includes(chosenSymbol)) return null;
     const movementSymbol = card.symbol === 'wild' ? chosenSymbol : card.symbol;
-    const { pos, steps } = this.movementRange(p, card, movementSymbol);
-    if (steps === 0) return null;
+    const movement = this.movementRange(p, card, movementSymbol);
+    const pathIndex = destination === undefined
+      ? movement.path.length - 1
+      : movement.path.indexOf(destination);
+    if (pathIndex < 0) return null;
+    const pos = movement.path[pathIndex];
+    const steps = pathIndex + 1;
 
     p.hand.splice(cardIndex, 1);
     const space = this.route[pos];
@@ -509,13 +600,8 @@ class Game {
         break;
       case 'native': {
         const p2 = this.players[this.currentIndex];
-        const target = p2.pos + 1;
-        if (
-          target < this.route.length &&
-          hexDistance(this.routeCoordinates[p2.pos], this.routeCoordinates[target]) === 1 &&
-          !this.occupied(target) &&
-          this.route[target].terrain !== 'mountain'
-        ) {
+        const target = this.nativeDestination(p2);
+        if (target !== null) {
           p2.pos = target;
           if (this.route[target].gate) this.reachElDorado(p2);
           else this.message = `${card.name}: moved 1 space.`;
@@ -530,7 +616,7 @@ class Game {
 
   /* ---------- public play entry ---------- */
 
-  playCard(playerIndex, cardIndex, chosenSymbol) {
+  playCard(playerIndex, cardIndex, chosenSymbol, destination) {
     const p = this.players[playerIndex];
     if (playerIndex !== this.currentIndex) return { ok: false, error: 'Not your turn.' };
     if (this.gameOver || this.freePick !== null || this.pendingRemoval) return { ok: false, error: 'Cannot play now.' };
@@ -541,9 +627,14 @@ class Game {
     let ok = true;
     let error = null;
     if (card.action) {
-      this.playActionCard(p, cardIndex);
+      if (card.id === 'native' && destination !== undefined && destination !== this.nativeDestination(p)) {
+        ok = false;
+        error = 'That destination is not reachable with Native.';
+      } else {
+        this.playActionCard(p, cardIndex);
+      }
     } else {
-      const res = this.playMovementCard(p, cardIndex, chosenSymbol);
+      const res = this.playMovementCard(p, cardIndex, chosenSymbol, destination);
       if (!res) { ok = false; error = 'Cannot move with that card.'; }
     }
     this.broadcast(); // always sync state so clients stay in lockstep
@@ -833,6 +924,7 @@ class Game {
       finishTileIndex: MAPS[this.mapKey].finishTileIndex,
       startPosition: MAPS[this.mapKey].startPosition,
       routeCoordinates: this.routeCoordinates,
+      movementOptions: this.movementOptionsFor(this.players[this.currentIndex]),
       players: this.players.map(pl => ({
         id: pl.id, name: pl.name, color: pl.color, isAI: pl.isAI,
         pos: pl.pos, handSize: pl.hand.length, deckSize: pl.deck.length, discardSize: pl.discard.length,
@@ -934,27 +1026,31 @@ const server = http.createServer((req, res) => {
     '/eldorado/style.css': 'eldorado/style.css',
     '/eldorado/game.js': 'eldorado/game.js',
     '/eldorado/DESIGN.md': 'eldorado/DESIGN.md',
-    '/eldorado/artwork_v2/sailor.png': 'eldorado/artwork_v2/sailor.png',
-    '/eldorado/artwork_v2/explorer.png': 'eldorado/artwork_v2/explorer.png',
-    '/eldorado/artwork_v2/traveler.png': 'eldorado/artwork_v2/traveler.png',
-    '/eldorado/artwork_v2/scout.png': 'eldorado/artwork_v2/scout.png',
-    '/eldorado/artwork_v2/trailblazer.png': 'eldorado/artwork_v2/trailblazer.png',
-    '/eldorado/artwork_v2/pioneer.png': 'eldorado/artwork_v2/pioneer.png',
-    '/eldorado/artwork_v2/giant-machete.png': 'eldorado/artwork_v2/giant-machete.png',
-    '/eldorado/artwork_v2/photographer.png': 'eldorado/artwork_v2/photographer.png',
-    '/eldorado/artwork_v2/journalist.png': 'eldorado/artwork_v2/journalist.png',
-    '/eldorado/artwork_v2/millionaire.png': 'eldorado/artwork_v2/millionaire.png',
-    '/eldorado/artwork_v2/treasure-chest.png': 'eldorado/artwork_v2/treasure-chest.png',
-    '/eldorado/artwork_v2/captain.png': 'eldorado/artwork_v2/captain.png',
-    '/eldorado/artwork_v2/jack-of-all-trades.png': 'eldorado/artwork_v2/jack-of-all-trades.png',
-    '/eldorado/artwork_v2/adventurer.png': 'eldorado/artwork_v2/adventurer.png',
-    '/eldorado/artwork_v2/prop-plane.png': 'eldorado/artwork_v2/prop-plane.png',
-    '/eldorado/artwork_v2/transmitter.png': 'eldorado/artwork_v2/transmitter.png',
-    '/eldorado/artwork_v2/cartographer.png': 'eldorado/artwork_v2/cartographer.png',
-    '/eldorado/artwork_v2/compass.png': 'eldorado/artwork_v2/compass.png',
-    '/eldorado/artwork_v2/travel-log.png': 'eldorado/artwork_v2/travel-log.png',
-    '/eldorado/artwork_v2/scientist.png': 'eldorado/artwork_v2/scientist.png',
-    '/eldorado/artwork_v2/native.png': 'eldorado/artwork_v2/native.png',
+    '/eldorado/artwork/coin.png': 'eldorado/artwork/coin.png',
+    '/eldorado/artwork/machete.png': 'eldorado/artwork/machete.png',
+    '/eldorado/artwork/paddle.png': 'eldorado/artwork/paddle.png',
+    '/eldorado/artwork/rubble.png': 'eldorado/artwork/rubble.png',
+    '/eldorado/artwork/sailor.png': 'eldorado/artwork/sailor.png',
+    '/eldorado/artwork/explorer.png': 'eldorado/artwork/explorer.png',
+    '/eldorado/artwork/traveler.png': 'eldorado/artwork/traveler.png',
+    '/eldorado/artwork/scout.png': 'eldorado/artwork/scout.png',
+    '/eldorado/artwork/trailblazer.png': 'eldorado/artwork/trailblazer.png',
+    '/eldorado/artwork/pioneer.png': 'eldorado/artwork/pioneer.png',
+    '/eldorado/artwork/giant-machete.png': 'eldorado/artwork/giant-machete.png',
+    '/eldorado/artwork/photographer.png': 'eldorado/artwork/photographer.png',
+    '/eldorado/artwork/journalist.png': 'eldorado/artwork/journalist.png',
+    '/eldorado/artwork/millionaire.png': 'eldorado/artwork/millionaire.png',
+    '/eldorado/artwork/treasure-chest.png': 'eldorado/artwork/treasure-chest.png',
+    '/eldorado/artwork/captain.png': 'eldorado/artwork/captain.png',
+    '/eldorado/artwork/jack-of-all-trades.png': 'eldorado/artwork/jack-of-all-trades.png',
+    '/eldorado/artwork/adventurer.png': 'eldorado/artwork/adventurer.png',
+    '/eldorado/artwork/prop-plane.png': 'eldorado/artwork/prop-plane.png',
+    '/eldorado/artwork/transmitter.png': 'eldorado/artwork/transmitter.png',
+    '/eldorado/artwork/cartographer.png': 'eldorado/artwork/cartographer.png',
+    '/eldorado/artwork/compass.png': 'eldorado/artwork/compass.png',
+    '/eldorado/artwork/travel-log.png': 'eldorado/artwork/travel-log.png',
+    '/eldorado/artwork/scientist.png': 'eldorado/artwork/scientist.png',
+    '/eldorado/artwork/native.png': 'eldorado/artwork/native.png',
     '/style.css': 'eldorado/style.css',
     '/game.js': 'eldorado/game.js',
     '/DESIGN.md': 'eldorado/DESIGN.md',
@@ -1050,7 +1146,7 @@ wss.on('connection', (ws) => {
     const pi = currentPlayerIndex;
 
     if (type === 'play_card') {
-      const res = game.playCard(pi, msg.cardIndex, msg.chosenSymbol);
+      const res = game.playCard(pi, msg.cardIndex, msg.chosenSymbol, msg.destination);
       if (!res.ok) ws.send(JSON.stringify({ type: 'error', error: res.error }));
     } else if (type === 'set_phase') {
       const res = game.setPhase(pi, msg.phase);
