@@ -533,31 +533,48 @@ h1 {
 .hex.dorado .symbol { font-size: 1.8rem; }
 .hex.route-hex { filter: brightness(1.08); }
 
-/* Highlighting: twinkling color pulse instead of white border */
-@keyframes twinkle {
+/* Highlighting: heartbeat pulse - slow dim-to-bright color cycle */
+@keyframes heartbeat {
   0%, 100% {
-    border-color: rgba(255, 213, 72, 0.7);
-    box-shadow: 0 0 10px rgba(255, 213, 72, 0.5);
+    border-color: rgba(255, 213, 72, 0.35);
+    box-shadow: 0 0 8px rgba(255, 213, 72, 0.3);
+    transform: scale(1);
   }
-  50% {
+  12% {
     border-color: #ffd548;
-    box-shadow: 0 0 24px rgba(255, 213, 72, 0.9);
+    box-shadow: 0 0 18px rgba(255, 213, 72, 0.6);
+    transform: scale(1.02);
+  }
+  25% {
+    border-color: #fff3a0;
+    box-shadow: 0 0 28px rgba(255, 213, 72, 0.85);
+    transform: scale(1.05);
+  }
+  40% {
+    border-color: rgba(255, 243, 160, 0.6);
+    box-shadow: 0 0 14px rgba(255, 213, 72, 0.45);
+    transform: scale(1);
+  }
+  100% {
+    border-color: rgba(255, 213, 72, 0.35);
+    box-shadow: 0 0 8px rgba(255, 213, 72, 0.3);
+    transform: scale(1);
   }
 }
 
 .hex.highlighted {
   z-index: 6;
-  animation: twinkle 2s ease-in-out infinite;
-  transition: transform 0.2s ease;
+  animation: heartbeat 3.5s ease-in-out infinite;
 }
 .hex.highlighted.interactive { cursor: pointer; }
 .hex.highlighted.interactive:hover,
 .hex.highlighted.interactive:focus-visible {
-  animation: twinkle 1s ease-in-out infinite;
+  animation: heartbeat 1.8s ease-in-out infinite;
   transform: scale(1.05);
 }
 .hex.highlighted.selected {
-  animation: twinkle 1.2s ease-in-out infinite;
+  animation: heartbeat 1.2s ease-in-out infinite;
+  border-color: #fff;
   box-shadow: 0 0 20px rgba(255, 255, 255, 0.9);
 }
 
