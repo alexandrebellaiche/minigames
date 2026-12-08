@@ -58,18 +58,36 @@
     <div id="screen-game" class="screen hidden">
       <div class="hud">
         <div id="turn-label" class="turn-label">Player 1's turn</div>
-        <div id="phase-label" class="phase-label">Phase: Move</div>
+        <div id="phase-label" class="phase-label">Phase 1: Play &amp; Move</div>
         <div id="coins" class="coins">Coins: 0</div>
       </div>
+      <div id="phase-bar" class="phase-bar">
+        <div class="phase-stepper" role="tablist" aria-label="Turn phases">
+          <button id="phase-step-move" class="phase-step active" type="button">1. Play &amp; Move</button>
+          <span class="phase-arrow" aria-hidden="true">→</span>
+          <button id="phase-step-buy" class="phase-step" type="button">2. Buy Card</button>
+        </div>
+        <div id="phase-hint" class="phase-hint">Play cards to move or trigger actions.</div>
+        <div class="phase-actions">
+          <button id="btn-phase-next" class="btn-primary btn-sm" type="button">Go to Buy Phase →</button>
+          <button id="btn-end-turn" class="btn-secondary btn-sm" type="button">End Turn</button>
+        </div>
+      </div>
       <div id="map" class="map"></div>
-      <div id="hand" class="hand"></div>
+      <div class="hand-row">
+        <div id="hand" class="hand"></div>
+        <div id="discard-pile" class="discard-pile" aria-label="Discard pile"></div>
+      </div>
       <div id="card-controls" class="card-controls hidden" aria-live="polite"></div>
       <div class="market">
-        <div class="market-header">Market</div>
+        <div class="market-header">Market Board (6 active piles)</div>
         <div id="market-row" class="market-row"></div>
+        <div id="reserve-section" class="reserve-section">
+          <div id="reserve-header" class="market-header reserve-header">Reserve Supply (12 piles — buyable when a market slot opens)</div>
+          <div id="reserve-row" class="market-row reserve-row"></div>
+        </div>
       </div>
       <div id="message" class="message"></div>
-      <button id="btn-end-turn" class="btn-secondary btn-sm">End Turn</button>
     </div>
 
     <!-- Game over overlay -->

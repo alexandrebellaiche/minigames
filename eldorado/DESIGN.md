@@ -28,7 +28,7 @@
 
 ### Maps
 - Five preset linear routes mimicking the game's suggested set layouts: **The Classic Route** (beginner), **Jungle Crawl** (standard), **River Run** (advanced), **The Isthmus** (expert), **The River Delta** (expert).
-- The client groups each route into offset bundles of up to five smaller, edge-sharing hexes, joined by dashed connectors; the server keeps the route as a linear sequence for movement.
+- The client renders each preset as a composition of 37-space hex tile clusters, using named base-game tile combinations and end tiles; the server keeps the route as a linear sequence for movement.
 - Each route ends at the gate to El Dorado. Route is chosen when the room is created.
 
 ### Card interaction

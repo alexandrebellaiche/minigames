@@ -93,6 +93,8 @@ const MAPS = {
   classic: {
     name: 'The Classic Route',
     desc: 'Beginner — mixed terrain, short path',
+    tiles: ['A', 'C', 'Jungle'],
+    difficulty: 'Beginner',
     spaces: [
       {id:'start',terrain:'jungle',power:0,label:'Start',gate:false},
       {id:'a1',terrain:'jungle',power:1,label:'Jungle',gate:false},
@@ -112,6 +114,8 @@ const MAPS = {
   jungle: {
     name: 'Jungle Crawl',
     desc: 'Standard — heavy jungle, river crossings',
+    tiles: ['B', 'D', 'H', 'Jungle'],
+    difficulty: 'Standard',
     spaces: [
       {id:'start',terrain:'jungle',power:0,label:'Start',gate:false},
       {id:'b1',terrain:'jungle',power:1,label:'Jungle',gate:false},
@@ -133,6 +137,8 @@ const MAPS = {
   river: {
     name: 'River Run',
     desc: 'Advanced — long river & village stretches',
+    tiles: ['B', 'C', 'E', 'Water'],
+    difficulty: 'Advanced',
     spaces: [
       {id:'start',terrain:'village',power:0,label:'Start',gate:false},
       {id:'c1',terrain:'river',power:1,label:'River',gate:false},
@@ -154,6 +160,8 @@ const MAPS = {
   isthmus: {
     name: 'The Isthmus',
     desc: 'Expert — narrow jungle neck with river detour',
+    tiles: ['A', 'I', 'M', 'Jungle'],
+    difficulty: 'Expert',
     spaces: [
       {id:'start',terrain:'jungle',power:0,label:'Start',gate:false},
       {id:'d1',terrain:'jungle',power:1,label:'Jungle',gate:false},
@@ -174,6 +182,8 @@ const MAPS = {
   delta: {
     name: 'The River Delta',
     desc: 'Expert — many villages, rubble, and base camps',
+    tiles: ['A', 'C', 'F', 'N', 'Water'],
+    difficulty: 'Expert',
     spaces: [
       {id:'start',terrain:'village',power:0,label:'Start',gate:false},
       {id:'e1',terrain:'river',power:1,label:'River',gate:false},
@@ -250,7 +260,7 @@ class Game {
     this.buyCandidates = []; // hand indices earmarked for purchase
     this.buyUsed = false;
     this.market = [];
-    this.marketDeck = shuffle(MARKET_DECK_IDS.map(id => newCard(id)));
+    this.reserve = [];
     this.gameOver = false;
     this.finalRound = false;
     this.finishedOrder = [];
@@ -258,28 +268,41 @@ class Game {
     this.pendingRemoval = null;
     this.message = 'Expedition begins.';
 
-    this.refillMarket();
+    this.initMarket();
     this.players.forEach(p => this.drawCards(p, 4));
   }
 
   /* ---------- market ---------- */
 
-  refillMarket() {
-    for (let i = 0; i < 6; i++) {
-      if (!this.market[i] && this.marketDeck.length > 0) {
-        this.market[i] = this.marketDeck.pop();
-      }
-    }
+  initMarket() {
+    const uniqueIds = [...new Set(MARKET_DECK_IDS)];
+    const initialBoardIds = [
+      'scout',
+      'jackOfAllTrades',
+      'photographer',
+      'treasureChest',
+      'transmitter',
+      'trailblazer',
+    ];
+    this.market = initialBoardIds.map(id => ({ ...newCard(id), count: 3 }));
+    this.reserve = uniqueIds
+      .filter(id => !initialBoardIds.includes(id))
+      .map(id => ({ ...newCard(id), count: 3 }))
+      .sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name));
+  }
+
+  hasEmptyMarketSlot() {
+    return this.market.some(slot => !slot);
   }
 
   availableMarketPiles() {
-    const counts = new Map();
-    [...this.marketDeck, ...this.market.filter(Boolean)].forEach(card => {
-      counts.set(card.id, (counts.get(card.id) || 0) + 1);
-    });
-    return [...counts]
-      .sort(([a], [b]) => CARD_LIBRARY[a].name.localeCompare(CARD_LIBRARY[b].name))
-      .map(([id, count]) => ({ ...newCard(id), count }));
+    const piles = [
+      ...this.market.filter(Boolean),
+      ...this.reserve.filter(p => p.count > 0),
+    ];
+    return piles
+      .map(p => ({ ...p }))
+      .sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name));
   }
 
   /* ---------- deck / draw ---------- */
@@ -353,6 +376,9 @@ class Game {
     const p = this.players[playerIndex];
     if (playerIndex !== this.currentIndex || this.gameOver || this.freePick !== null || this.pendingRemoval) {
       return { ok: false, error: 'Cannot enter that space now.' };
+    }
+    if (this.phase !== 'movement') {
+      return { ok: false, error: 'Switch to Play & Move phase to move.' };
     }
     if (!Array.isArray(cardIndexes)) return { ok: false, error: 'Select cards to spend.' };
     const targetIndex = p.pos + 1;
@@ -449,6 +475,7 @@ class Game {
     const p = this.players[playerIndex];
     if (playerIndex !== this.currentIndex) return { ok: false, error: 'Not your turn.' };
     if (this.gameOver || this.freePick !== null || this.pendingRemoval) return { ok: false, error: 'Cannot play now.' };
+    if (this.phase !== 'movement') return { ok: false, error: 'Switch to Play & Move phase to play cards.' };
     const card = p.hand[cardIndex];
     if (!card) return { ok: false, error: 'No card.' };
 
@@ -464,10 +491,30 @@ class Game {
     return { ok, error };
   }
 
+  setPhase(playerIndex, phase) {
+    if (playerIndex !== this.currentIndex) return { ok: false, error: 'Not your turn.' };
+    if (this.gameOver || this.freePick !== null || this.pendingRemoval) return { ok: false, error: 'Resolve the current card effect first.' };
+    if (phase !== 'movement' && phase !== 'buy') return { ok: false, error: 'Invalid phase.' };
+    if (phase === 'movement' && this.buyUsed) return { ok: false, error: 'Already bought a card this turn.' };
+    if (this.phase === phase) return { ok: true };
+
+    this.phase = phase;
+    if (phase === 'movement') {
+      this.buyCandidates = [];
+      this.recomputeCoins();
+      this.message = 'Play & Move phase: play cards to move or trigger actions.';
+    } else {
+      this.message = 'Buy phase: select cards for coins, then buy up to 1 market card.';
+    }
+    this.broadcast();
+    return { ok: true };
+  }
+
   toggleBuy(playerIndex, cardIndex) {
     if (playerIndex !== this.currentIndex) return { ok: false, error: 'Not your turn.' };
     const p = this.players[this.currentIndex];
     if (!p || this.gameOver || this.freePick !== null || this.pendingRemoval) return { ok: false, error: 'Cannot choose cards for purchase now.' };
+    if (this.phase !== 'buy') return { ok: false, error: 'Switch to Buy phase to select coins.' };
     const card = p.hand[cardIndex];
     if (!card) return { ok: false, error: 'No card.' };
     const i = this.buyCandidates.indexOf(cardIndex);
@@ -484,32 +531,53 @@ class Game {
     if (!CARD_LIBRARY[cardId] || !MARKET_DECK_IDS.includes(cardId)) {
       return { ok: false, error: 'That card is not in the marketplace.' };
     }
-    const marketIndex = this.market.findIndex(card => card && card.id === cardId);
-    let card;
+    const marketIndex = this.market.findIndex(pile => pile && pile.id === cardId && pile.count > 0);
+    let pickedCard;
     if (marketIndex >= 0) {
-      card = this.market[marketIndex];
-      this.market[marketIndex] = null;
+      const pile = this.market[marketIndex];
+      pickedCard = newCard(pile.id);
+      pile.count--;
+      if (pile.count <= 0) this.market[marketIndex] = null;
     } else {
-      const deckIndex = this.marketDeck.findIndex(item => item.id === cardId);
-      if (deckIndex < 0) return { ok: false, error: 'That supply pile is empty.' };
-      [card] = this.marketDeck.splice(deckIndex, 1);
+      const reserveIndex = this.reserve.findIndex(pile => pile.id === cardId && pile.count > 0);
+      if (reserveIndex < 0) return { ok: false, error: 'That supply pile is empty.' };
+      const pile = this.reserve[reserveIndex];
+      pickedCard = newCard(pile.id);
+      pile.count--;
+      if (pile.count <= 0) this.reserve.splice(reserveIndex, 1);
     }
     const p = this.players[playerIndex];
-    p.discard.push(card);
-    this.refillMarket();
+    p.discard.push(pickedCard);
     this.freePick = null;
-    this.message = `Took ${card.name} for free via Transmitter.`;
+    this.message = `Took ${pickedCard.name} for free via Transmitter.`;
     this.broadcast();
     return { ok: true };
   }
 
-  buyCard(playerIndex, marketIndex) {
+  buyCard(playerIndex, { marketIndex, cardId } = {}) {
     const p = this.players[playerIndex];
     if (playerIndex !== this.currentIndex) return { ok: false, error: 'Not your turn.' };
     if (this.gameOver || this.buyUsed || this.freePick !== null || this.pendingRemoval) return { ok: false, error: 'Cannot buy now.' };
-    const card = this.market[marketIndex];
-    if (!card) return { ok: false, error: 'No card there.' };
-    if (this.coins < card.cost - 1e-9) return { ok: false, error: 'Not enough coins.' };
+    if (this.phase !== 'buy') return { ok: false, error: 'Switch to Buy phase to purchase a card.' };
+
+    let pile = null;
+    let fromReserveIndex = -1;
+    let emptySlotIndex = -1;
+
+    if (Number.isInteger(marketIndex) && marketIndex >= 0 && marketIndex < this.market.length) {
+      pile = this.market[marketIndex];
+      if (!pile || pile.count <= 0) return { ok: false, error: 'No card in that market slot.' };
+    } else if (cardId) {
+      emptySlotIndex = this.market.findIndex(slot => !slot);
+      if (emptySlotIndex < 0) return { ok: false, error: 'Reserve cards can only be bought when a market slot is empty.' };
+      fromReserveIndex = this.reserve.findIndex(item => item.id === cardId && item.count > 0);
+      if (fromReserveIndex < 0) return { ok: false, error: 'That reserve pile is empty.' };
+      pile = this.reserve[fromReserveIndex];
+    } else {
+      return { ok: false, error: 'Invalid market selection.' };
+    }
+
+    if (this.coins < pile.cost - 1e-9) return { ok: false, error: 'Not enough coins.' };
 
     // spend earmarked cards
     [...this.buyCandidates].sort((a, b) => b - a).forEach(i => {
@@ -520,10 +588,20 @@ class Game {
     this.coins = 0;
     this.buyUsed = true;
 
-    p.discard.push(card);
-    this.market[marketIndex] = null;
-    this.refillMarket();
-    this.message = `Bought ${card.name}.`;
+    const boughtCard = newCard(pile.id);
+    p.discard.push(boughtCard);
+    pile.count--;
+
+    if (fromReserveIndex >= 0) {
+      this.reserve.splice(fromReserveIndex, 1);
+      if (pile.count > 0) {
+        this.market[emptySlotIndex] = pile;
+      }
+    } else if (pile.count <= 0) {
+      this.market[marketIndex] = null;
+    }
+
+    this.message = `Bought ${boughtCard.name}.`;
     this.broadcast();
     return { ok: true };
   }
@@ -655,23 +733,27 @@ class Game {
 
     // try to buy best affordable card
     const totalCoins = p.hand.reduce((sum, card) => sum + cardCoinValue(card), 0);
-    const affordable = this.market.filter(c => c && !this.buyUsed && totalCoins >= c.cost - 1e-9);
+    const buyablePool = [
+      ...this.market.filter(Boolean).map((c, idx) => ({ card: c, marketIndex: idx })),
+      ...(this.hasEmptyMarketSlot() ? this.reserve.filter(c => c.count > 0).map(c => ({ card: c, cardId: c.id })) : []),
+    ];
+    const affordable = buyablePool.filter(entry => !this.buyUsed && totalCoins >= entry.card.cost - 1e-9);
     if (affordable.length > 0) {
-      affordable.sort((a, b) => b.power - a.power || b.cost - a.cost);
+      this.phase = 'buy';
+      affordable.sort((a, b) => b.card.power - a.card.power || b.card.cost - a.card.cost);
       const pick = affordable[0];
       // earmark cards greedily to afford it
       const handVals = p.hand.map((c, i) => ({ i, v: cardCoinValue(c) })).sort((a, b) => b.v - a.v);
       let sum = 0;
       for (const h of handVals) {
-        if (sum >= pick.cost - 1e-9) break;
+        if (sum >= pick.card.cost - 1e-9) break;
         this.buyCandidates.push(h.i);
         sum += h.v;
       }
       this.recomputeCoins();
       this.broadcast();
-      if (sum >= pick.cost - 1e-9) {
-        const mi = this.market.indexOf(pick);
-        this.buyCard(this.currentIndex, mi);
+      if (sum >= pick.card.cost - 1e-9) {
+        this.buyCard(this.currentIndex, pick.marketIndex !== undefined ? { marketIndex: pick.marketIndex } : { cardId: pick.cardId });
         if (this.gameOver) return;
       }
     }
@@ -686,9 +768,12 @@ class Game {
       roomId: this.roomId,
       mode: this.mode,
       mapName: MAPS[this.mapKey].name,
+      mapDifficulty: MAPS[this.mapKey].difficulty,
+      tileIds: MAPS[this.mapKey].tiles,
       players: this.players.map(pl => ({
         id: pl.id, name: pl.name, color: pl.color, isAI: pl.isAI,
         pos: pl.pos, handSize: pl.hand.length, deckSize: pl.deck.length, discardSize: pl.discard.length,
+        discards: pl.discard.map(c => ({ id: c.id, name: c.name, symbol: c.symbol, power: c.power, cost: c.cost })),
         blockades: pl.blockades,
       })),
       currentIndex: this.currentIndex,
@@ -699,6 +784,8 @@ class Game {
       freePick: this.freePick,
       pendingRemoval: this.pendingRemoval,
       market: this.market.map(c => c || null),
+      reserve: this.reserve.map(c => ({ ...c })),
+      hasEmptyMarketSlot: this.hasEmptyMarketSlot(),
       marketSupply: this.availableMarketPiles(),
       route: this.route,
       gameOver: this.gameOver,
@@ -707,7 +794,7 @@ class Game {
       message: this.message,
       // full hand only sent to the owning player (hand is public in this design, so send all)
       hands: this.players.map(pl => pl.hand.map(c => ({
-        id: c.id, name: c.name, symbol: c.symbol, power: c.power, cost: c.cost, action: c.action,
+        id: c.id, name: c.name, symbol: c.symbol, power: c.power, cost: c.cost, action: c.action, oneUse: !!c.oneUse,
       }))),
     };
   }
@@ -902,11 +989,14 @@ wss.on('connection', (ws) => {
     if (type === 'play_card') {
       const res = game.playCard(pi, msg.cardIndex, msg.chosenSymbol);
       if (!res.ok) ws.send(JSON.stringify({ type: 'error', error: res.error }));
+    } else if (type === 'set_phase') {
+      const res = game.setPhase(pi, msg.phase);
+      if (!res.ok) ws.send(JSON.stringify({ type: 'error', error: res.error }));
     } else if (type === 'toggle_buy') {
       const res = game.toggleBuy(pi, msg.cardIndex);
       if (!res.ok) ws.send(JSON.stringify({ type: 'error', error: res.error }));
     } else if (type === 'buy_card') {
-      const res = game.buyCard(pi, msg.marketIndex);
+      const res = game.buyCard(pi, { marketIndex: msg.marketIndex, cardId: msg.cardId });
       if (!res.ok) ws.send(JSON.stringify({ type: 'error', error: res.error }));
     } else if (type === 'free_pick') {
       const res = game.freePickCard(pi, msg.cardId);
