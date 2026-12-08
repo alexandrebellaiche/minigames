@@ -414,7 +414,6 @@ function renderMap() {
     hex.style.setProperty('--tile-color', terrainColors[terrain] || '#777266');
     hex.title = space ? `${space.label}${space.power > 0 ? ` · power ${space.power}` : ''}` : 'Territory';
     hex.innerHTML = `
-      ${space && space.power > 0 ? `<div class="power">${space.power}</div>` : ''}
       ${routeIndex === 0 ? '<div class="label start-label">START</div>' : ''}
       ${space?.gate ? '<div class="label">★</div>' : ''}
     `;

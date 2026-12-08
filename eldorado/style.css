@@ -350,8 +350,8 @@ h1 {
   border: 1px solid #a48e62;
   border-radius: 10px;
   box-shadow: inset 0 0 24px rgba(83, 62, 32, 0.12);
-  background-color: #383d41;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.12) 1px, transparent 1px);
+  background-color: #f3ecdf;
+  background-image: radial-gradient(rgba(0, 0, 0, 0.06) 1px, transparent 1px);
   background-size: 16px 16px;
 }
 
@@ -471,9 +471,9 @@ h1 {
 }
 
 /* Power-based darkening of the inner fill (denser terrain = darker) */
-.hex.power-2::before { filter: brightness(0.78); }
-.hex.power-3::before { filter: brightness(0.6); }
-.hex.power-4::before { filter: brightness(0.48); }
+.hex.power-2::before { filter: brightness(0.7); }
+.hex.power-3::before { filter: brightness(0.5); }
+.hex.power-4::before { filter: brightness(0.35); }
 
 .hex.dorado {
   --tile-border: #8d712d;
