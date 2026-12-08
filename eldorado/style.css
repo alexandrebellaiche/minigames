@@ -422,25 +422,25 @@ h1 {
   background-repeat: no-repeat;
 }
 
-.hex.jungle { --terrain-icon: url("artwork/machete.png"); }
+.hex.jungle { --terrain-icon: url("artwork/terrains/machete.png"); }
 .hex.jungle::before {
   background:
     linear-gradient(145deg, #85bd52, var(--tile-color) 48%, #367440);
 }
 
-.hex.river { --terrain-icon: url("artwork/paddle.png"); }
+.hex.river { --terrain-icon: url("artwork/terrains/paddle.png"); }
 .hex.river::before {
   background:
     linear-gradient(155deg, #92deea 0%, var(--tile-color) 48%, #276eaa 100%);
 }
 
-.hex.village { --terrain-icon: url("artwork/coin.png"); }
+.hex.village { --terrain-icon: url("artwork/terrains/coin.png"); }
 .hex.village::before {
   background:
     linear-gradient(145deg, #f8e58a 0%, var(--tile-color) 54%, #bb872c 100%);
 }
 
-.hex.rubble { --terrain-icon: url("artwork/rubble.png"); }
+.hex.rubble { --terrain-icon: url("artwork/terrains/rubble.png"); }
 .hex.rubble::before {
   background:
     linear-gradient(145deg, #c9cfcb, var(--tile-color) 55%, #777d7a);
@@ -544,14 +544,24 @@ h1 {
 }
 .hex.dorado .symbol { font-size: 1.8rem; }
 .hex.route-hex { filter: brightness(1.08); }
-.hex.reachable-path::before {
-  box-shadow: inset 0 0 0 2px rgba(255,255,255,0.55);
-}
 .hex.reachable {
-  z-index: 4;
+  z-index: 6;
+  transform: scale(1.045);
+  filter: drop-shadow(0 0 2px #fff8cc) drop-shadow(0 0 7px rgba(255, 213, 72, 0.9));
+  transition: transform 120ms ease, filter 120ms ease;
 }
+.hex.reachable-interactive { cursor: pointer; }
 .hex.reachable::before {
-  box-shadow: inset 0 0 0 3px rgba(255,241,150,0.95), inset 0 0 10px rgba(255,241,150,0.35);
+  box-shadow: inset 0 0 0 3px #fff3a0, inset 0 0 12px rgba(255, 226, 92, 0.65);
+}
+.hex.reachable-interactive:hover,
+.hex.reachable-interactive:focus-visible {
+  z-index: 7;
+  transform: scale(1.12);
+  filter: drop-shadow(0 0 3px #fff) drop-shadow(0 0 10px rgba(255, 220, 74, 1));
+}
+.hex.reachable-selected::before {
+  box-shadow: inset 0 0 0 4px #fff, inset 0 0 15px rgba(255, 228, 95, 0.8);
 }
 
 .hex .pieces {
@@ -572,6 +582,12 @@ h1 {
   border: 2px solid #f7f1d2;
   box-shadow: 0 2px 3px rgba(0,0,0,0.55), inset 0 -4px 0 rgba(0,0,0,0.14);
   font-size: 0;
+}
+.piece-hop {
+  animation: piece-hop 110ms ease-out;
+}
+@keyframes piece-hop {
+  50% { transform: translateY(-7px) scale(1.12); }
 }
 
 @media (max-width: 500px) {

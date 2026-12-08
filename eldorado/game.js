@@ -65,6 +65,9 @@ let state = null;
 let mapCenters = null;
 let selectedCardIndexes = new Set();
 let selectedWildCardIndex = null;
+let selectedMovementCardIndex = null;
+let selectedMovementSymbol = null;
+let pendingMovementDestination = null;
 let paymentMode = false;
 let removalContext = '';
 let paymentContext = '';
@@ -75,6 +78,10 @@ let terrainTooltipTimer = null;
 let prevHandCount = 0;
 let prevTurnIndex = null;
 let pendingPlayedCard = null;
+let visualPlayerPositions = null;
+const movementAnimationQueue = [];
+let movementAnimationRunning = false;
+let movementStepTimer = null;
 
 /* ---------- elements ---------- */
 
@@ -149,23 +156,34 @@ function connect() {
           myId = msg.playerId;
           myColor = msg.color;
           state = msg.state;
+          clearMovementSelection();
+          resetVisualPositions(state);
           showScreen('waiting');
           renderWaiting();
           break;
         case 'state':
+          const previousState = state;
           state = msg.state;
           myId = msg.you !== undefined ? msg.you : myId;
+          if (!previousState || previousState.roomId !== state.roomId) {
+            clearMovementSelection();
+            resetVisualPositions(state);
+          } else {
+            if (previousState.currentIndex !== state.currentIndex || previousState.phase !== state.phase) {
+              clearMovementSelection();
+            }
+            queuePlayerMovement(previousState, state);
+          }
           if (pendingPlayedCard) {
             const played = pendingPlayedCard;
             pendingPlayedCard = null;
             animatePlayedCardSnapshot(played);
           }
+          showScreen('game');
+          render();
+          startMovementAnimation();
           if (state.gameOver) {
-            showScreen('game');
             showGameOver();
-          } else {
-            showScreen('game');
-            render();
           }
           break;
         case 'error':
@@ -264,11 +282,94 @@ function render() {
   scrollToPlayer();
 }
 
-function scrollToPlayer() {
+function resetVisualPositions(nextState) {
+  clearTimeout(movementStepTimer);
+  movementStepTimer = null;
+  movementAnimationQueue.length = 0;
+  movementAnimationRunning = false;
+  visualPlayerPositions = nextState.players.map(player => player.pos);
+}
+
+function queuePlayerMovement(previousState, nextState) {
+  if (!visualPlayerPositions) {
+    visualPlayerPositions = previousState.players.map(player => player.pos);
+  }
+  nextState.players.forEach((player, playerIndex) => {
+    const previous = previousState.players[playerIndex];
+    if (!previous) {
+      visualPlayerPositions[playerIndex] = player.pos;
+      return;
+    }
+    if (player.pos <= previous.pos) return;
+
+    const path = [];
+    for (let routeIndex = previous.pos + 1; routeIndex <= player.pos; routeIndex++) {
+      const from = nextState.routeCoordinates[routeIndex - 1];
+      const to = nextState.routeCoordinates[routeIndex];
+      if (!from || !to || Math.max(
+        Math.abs(from.q - to.q),
+        Math.abs(from.r - to.r),
+        Math.abs(from.q + from.r - to.q - to.r),
+      ) !== 1) {
+        console.error(`Refusing to animate a non-adjacent move for player ${playerIndex}.`);
+        return;
+      }
+      path.push(routeIndex);
+    }
+    movementAnimationQueue.push({ playerIndex, path });
+  });
+}
+
+function startMovementAnimation() {
+  if (movementAnimationRunning || movementAnimationQueue.length === 0) return;
+  movementAnimationRunning = true;
+  animateNextMovementStep();
+}
+
+function animateNextMovementStep() {
+  const movement = movementAnimationQueue[0];
+  if (!movement) {
+    movementAnimationRunning = false;
+    movementStepTimer = null;
+    renderMap();
+    scrollToPlayer();
+    return;
+  }
+  if (movement.path.length === 0) {
+    movementAnimationQueue.shift();
+    animateNextMovementStep();
+    return;
+  }
+
+  const nextPosition = movement.path.shift();
+  const piece = el.map.querySelector(`.piece[data-player-index="${movement.playerIndex}"]`);
+  const destination = el.map.querySelector(`.hex[data-route-index="${nextPosition}"] .pieces`);
+  if (!piece || !destination) {
+    console.error(`Could not animate player ${movement.playerIndex} to route position ${nextPosition}.`);
+    visualPlayerPositions[movement.playerIndex] = nextPosition;
+    renderMap();
+    scrollToPlayer();
+    movementStepTimer = setTimeout(animateNextMovementStep, 110);
+    return;
+  }
+
+  destination.appendChild(piece);
+  piece.classList.add('piece-hop');
+  visualPlayerPositions[movement.playerIndex] = nextPosition;
+  scrollToPlayer();
+  movementStepTimer = setTimeout(() => {
+    piece.classList.remove('piece-hop');
+    animateNextMovementStep();
+  }, 110);
+}
+
+function scrollToPlayer(playerIndex = movementAnimationQueue[0]?.playerIndex ?? state.currentIndex) {
   if (!mapCenters || !el.map) return;
-  const pi = state.currentIndex;
+  const pi = playerIndex;
   if (pi === undefined || pi >= mapCenters.length) return;
-  const center = mapCenters[pi];
+  const position = visualPlayerPositions?.[pi] ?? state.players[pi].pos;
+  const center = mapCenters[position];
+  if (!center) return;
   const mapEl = el.map;
   const hWidth = mapEl.clientWidth / 2;
   const hHeight = mapEl.clientHeight / 2;
@@ -310,7 +411,13 @@ function renderPhaseBar() {
     el.phaseHint.textContent = `Select up to ${state.pendingRemoval.max} card(s) to remove from your hand.`;
     el.btnPhaseNext.classList.add('hidden');
   } else if (!isBuy) {
-    el.phaseHint.textContent = 'Play cards to move or trigger actions. When done, go to Buy Phase or End Turn.';
+    const selectedCard = state.hands?.[myId]?.[selectedMovementCardIndex];
+    const wildCard = state.hands?.[myId]?.[selectedWildCardIndex];
+    el.phaseHint.textContent = wildCard
+      ? `Choose a terrain for ${wildCard.name}, then click a glowing hex.`
+      : selectedCard
+        ? `Click a glowing hex to move with ${selectedCard.name}.`
+        : 'Click a glowing hex to choose a destination, or select a card first.';
     el.btnPhaseNext.textContent = 'Go to Buy Phase →';
     el.btnPhaseNext.className = 'btn-primary btn-sm';
     el.btnPhaseNext.disabled = unresolvedEffect || paymentMode || selectedWildCardIndex !== null;
@@ -335,7 +442,7 @@ function renderMap() {
   const tileIds = state.tileIds && state.tileIds.length ? state.tileIds : ['A', 'C', 'Jungle'];
   const fullTileCount = tileIds.length - 1;
   const tileCenters = state.tilePositions && state.tilePositions.length === fullTileCount
-    ? state.tilePositions.map(({ q, r }) => ({ q, r }))
+    ? state.tilePositions
     : Array.from({ length: fullTileCount }, (_, index) => ({ q: index * 4, r: index * 3 }));
   const finishTileIndex = Number.isInteger(state.finishTileIndex)
     ? state.finishTileIndex
@@ -344,9 +451,32 @@ function renderMap() {
   if (routeCoordinates.length !== state.route.length) {
     throw new Error('Route coordinates do not match the game route.');
   }
-  const routeEnd = routeCoordinates[routeCoordinates.length - 1];
-  const lastTileCenter = { q: routeEnd.q - 2, r: routeEnd.r - 2 };
-  if (tileCenters[finishTileIndex]) tileCenters[finishTileIndex] = lastTileCenter;
+  const movementReachability = new Map();
+  if (
+    state.phase === 'movement' &&
+    state.currentIndex === myId &&
+    state.freePick === null &&
+    !state.pendingRemoval &&
+    !state.gameOver &&
+    movementAnimationQueue.length === 0 &&
+    !movementAnimationRunning
+  ) {
+    let options = state.movementOptions || [];
+    if (selectedMovementCardIndex !== null) {
+      options = options.filter(option =>
+        option.cardIndex === selectedMovementCardIndex &&
+        (selectedMovementSymbol === null || option.symbol === selectedMovementSymbol)
+      );
+    }
+    options.forEach((option) => {
+      let reachability = movementReachability.get(option.destination);
+      if (!reachability) {
+        reachability = { options: [] };
+        movementReachability.set(option.destination, reachability);
+      }
+      reachability.options.push(option);
+    });
+  }
   const boardCells = new Map();
   tileCenters.forEach((center, tileIndex) => {
     for (let q = -3; q <= 3; q++) {
@@ -358,7 +488,7 @@ function renderMap() {
       }
     }
   });
-
+  const lastTileCenter = tileCenters[finishTileIndex] || { q: 0, r: 0 };
   const endTerrain = tileIds[tileIds.length - 1]?.toLowerCase() === 'water' ? 'river' : 'jungle';
   for (const rOffset of [-2, -1, 0]) {
     const qOffset = 1 - rOffset;
@@ -406,18 +536,47 @@ function renderMap() {
           : terrainSeed < 96 ? 'rubble'
             : terrainSeed < 99 ? 'mountain' : 'camp';
     const space = routeIndex !== undefined ? state.route[routeIndex] : null;
+    const reachability = routeIndex !== undefined ? movementReachability.get(routeIndex) : null;
     const terrain = space ? space.terrain : coord.endTile ? endTerrain : patternedTerrain;
     const left = padding + (coord.q + coord.r / 2) * hexStep - minX;
     const top = padding + coord.r * hexRowStep - minY;
     const hex = document.createElement('div');
     const powerClass = space && space.power >= 2 ? ` power-${Math.min(space.power, 4)}` : '';
-    hex.className = `hex ${terrain}${space?.gate ? ' dorado' : ''}${routeIndex !== undefined ? ' route-hex' : ''}${routeIndex === 0 ? ' start-space' : ''}${powerClass}`;
+    const canMoveToHex = reachability && state.currentIndex === myId &&
+      state.phase === 'movement' && selectedWildCardIndex === null &&
+      !state.pendingRemoval && state.freePick === null;
+    const selectedCardCanReach = reachability?.options.some(option =>
+      option.cardIndex === selectedMovementCardIndex &&
+      (selectedMovementSymbol === null || option.symbol === selectedMovementSymbol)
+    );
+    const reachableClass = reachability
+      ? ` reachable${canMoveToHex ? ' reachable-interactive' : ''}${selectedCardCanReach ? ' reachable-selected' : ''}`
+      : '';
+    hex.className = `hex ${terrain}${space?.gate ? ' dorado' : ''}${routeIndex !== undefined ? ' route-hex' : ''}${routeIndex === 0 ? ' start-space' : ''}${powerClass}${reachableClass}`;
     hex.style.left = `${left}px`;
     hex.style.top = `${top}px`;
     hex.style.setProperty('--tile-color', terrainColors[terrain] || '#777266');
     hex.dataset.terrain = terrain;
     hex.dataset.power = space ? space.power : 0;
-    hex.title = '';
+    if (routeIndex !== undefined) hex.dataset.routeIndex = routeIndex;
+    if (reachability) {
+      const cardNames = [...new Set(reachability.options.map(option => option.cardName))];
+      hex.title = `Reachable with ${cardNames.join(', ')}. Click to move.`;
+      if (canMoveToHex) {
+        hex.tabIndex = 0;
+        hex.setAttribute('role', 'button');
+        hex.setAttribute('aria-label', `Move to hex ${routeIndex + 1} with ${cardNames.join(' or ')}`);
+        hex.addEventListener('click', () => onReachableHexClick(routeIndex));
+        hex.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            onReachableHexClick(routeIndex);
+          }
+        });
+      }
+    } else {
+      hex.title = '';
+    }
 
     hex.addEventListener('mouseenter', (e) => showTerrainTooltip(e.currentTarget, terrain, space ? space.power : 0));
     hex.addEventListener('mouseleave', hideTerrainTooltip);
@@ -429,10 +588,12 @@ function renderMap() {
     if (routeIndex !== undefined) {
       const pieces = document.createElement('div');
       pieces.className = 'pieces';
-      state.players.forEach((pl) => {
-        if (pl.pos === routeIndex) {
+      state.players.forEach((pl, playerIndex) => {
+        const visualPosition = visualPlayerPositions?.[playerIndex] ?? pl.pos;
+        if (visualPosition === routeIndex) {
           const piece = document.createElement('div');
           piece.className = 'piece';
+          piece.dataset.playerIndex = playerIndex;
           piece.style.backgroundColor = pl.color;
           piece.title = `${pl.name}${pl.isAI ? ' (AI)' : ''}`;
           pieces.appendChild(piece);
@@ -510,7 +671,10 @@ function renderHand() {
       elCard.classList.add('card-deal');
       elCard.style.animationDelay = `${Math.min(i, 5) * 45}ms`;
     }
-    elCard.classList.toggle('selected', selectedCardIndexes.has(i) || selectedWildCardIndex === i);
+    elCard.classList.toggle(
+      'selected',
+      selectedCardIndexes.has(i) || selectedWildCardIndex === i || selectedMovementCardIndex === i
+    );
     elCard.title = `${card.name} — ${card.symbol || 'action'} ${card.power}${card.cost ? ` · cost ${card.cost}` : ''}`;
 
     elCard.addEventListener('click', () => onHandCardClick(i, elCard));
@@ -603,7 +767,7 @@ function cardFaceMarkup(card, showCost) {
     `;
   }
   return `
-    <img class="card-art" src="artwork_v2/${artwork}.png" alt="">
+    <img class="card-art" src="artwork/cards/${artwork}.png" alt="">
     <div class="card-info">${stats}</div>
   `;
 }
@@ -706,6 +870,13 @@ function renderCardControls() {
     return;
   }
 
+  if (
+    pendingMovementDestination !== null &&
+    !(state.movementOptions || []).some(option => option.destination === pendingMovementDestination)
+  ) {
+    pendingMovementDestination = null;
+  }
+
   if (pending) {
     el.cardControls.innerHTML = `
       <div>Select up to ${pending.max} card(s) to remove from the game.</div>
@@ -720,30 +891,89 @@ function renderCardControls() {
       send({ type: 'remove_cards', cardIndexes: [] });
     });
   } else if (selectedWildCardIndex !== null) {
-    el.cardControls.innerHTML = `
-      <div>Choose the movement symbol for this card.</div>
-      <button class="btn-secondary btn-sm" data-symbol="machete">🌿 Jungle</button>
-      <button class="btn-secondary btn-sm" data-symbol="paddle">🌊 River</button>
-      <button class="btn-secondary btn-sm" data-symbol="coin">🪙 Village</button>
-      <button id="btn-cancel-symbol" class="btn-secondary btn-sm">Cancel</button>
-    `;
+    const symbols = [...new Set((state.movementOptions || [])
+      .filter(option => option.cardIndex === selectedWildCardIndex)
+      .map(option => option.symbol))];
+    el.cardControls.innerHTML = '<div>Choose a movement symbol, then click a glowing hex.</div>';
+    symbols.forEach((symbol) => {
+      const button = document.createElement('button');
+      button.className = 'btn-secondary btn-sm';
+      button.dataset.symbol = symbol;
+      button.textContent = `${SYMBOL_CHAR[symbol] || ''} ${symbol === 'machete' ? 'Jungle' : symbol === 'paddle' ? 'River' : 'Village'}`;
+      el.cardControls.appendChild(button);
+    });
+    const cancelButton = document.createElement('button');
+    cancelButton.id = 'btn-cancel-symbol';
+    cancelButton.className = 'btn-secondary btn-sm';
+    cancelButton.textContent = 'Cancel';
+    el.cardControls.appendChild(cancelButton);
     el.cardControls.querySelectorAll('[data-symbol]').forEach(button => {
       button.addEventListener('click', () => {
         const cardIndex = selectedWildCardIndex;
-        const card = state.hands?.[myId]?.[cardIndex];
-        const cardEl = el.hand.querySelectorAll('.card')[cardIndex];
-        pendingPlayedCard = captureCardPlaySnapshot(cardEl, card);
+        selectedMovementCardIndex = cardIndex;
+        selectedMovementSymbol = button.dataset.symbol;
         selectedWildCardIndex = null;
         renderHand();
+        renderMap();
+        renderPhaseBar();
         renderCardControls();
-        send({ type: 'play_card', cardIndex, chosenSymbol: button.dataset.symbol });
       });
     });
     el.cardControls.querySelector('#btn-cancel-symbol').addEventListener('click', () => {
-      selectedWildCardIndex = null;
+      clearMovementSelection();
       renderHand();
+      renderMap();
+      renderPhaseBar();
       renderCardControls();
     });
+  } else if (pendingMovementDestination !== null) {
+    const options = uniqueMovementOptions((state.movementOptions || [])
+      .filter(option => option.destination === pendingMovementDestination));
+    el.cardControls.innerHTML = '<div>Choose a card for this destination:</div>';
+    options.forEach((option) => {
+      const button = document.createElement('button');
+      button.className = 'btn-secondary btn-sm';
+      button.textContent = movementOptionLabel(option);
+      button.addEventListener('click', () => playMovementOption(option));
+      el.cardControls.appendChild(button);
+    });
+    const cancelButton = document.createElement('button');
+    cancelButton.className = 'btn-secondary btn-sm';
+    cancelButton.textContent = 'Cancel';
+    cancelButton.addEventListener('click', () => {
+      pendingMovementDestination = null;
+      renderCardControls();
+    });
+    el.cardControls.appendChild(cancelButton);
+  } else if (selectedMovementCardIndex !== null) {
+    const selectedCard = state.hands?.[myId]?.[selectedMovementCardIndex];
+    el.cardControls.innerHTML = `<div>Click a glowing hex to move with ${selectedCard?.name || 'this card'}.</div>`;
+    const cancelButton = document.createElement('button');
+    cancelButton.className = 'btn-secondary btn-sm';
+    cancelButton.textContent = 'Cancel selection';
+    cancelButton.addEventListener('click', () => {
+      clearMovementSelection();
+      renderHand();
+      renderMap();
+      renderPhaseBar();
+      renderCardControls();
+    });
+    el.cardControls.appendChild(cancelButton);
+    if (special && state.phase === 'movement') {
+      const label = special.terrain === 'camp' ? 'Base Camp' : 'Rubble';
+      const payButton = document.createElement('button');
+      payButton.className = 'btn-secondary btn-sm';
+      payButton.textContent = `Pay ${special.power} card(s) to enter ${label}`;
+      payButton.addEventListener('click', () => {
+        clearMovementSelection();
+        paymentMode = true;
+        paymentContext = nextKey;
+        selectedCardIndexes.clear();
+        renderHand();
+        renderCardControls();
+      });
+      el.cardControls.appendChild(payButton);
+    }
   } else if (paymentMode && special) {
     const label = special.terrain === 'camp' ? 'Base Camp' : 'Rubble';
     el.cardControls.innerHTML = `
@@ -894,6 +1124,84 @@ function hideHoverZoom() {
 
 /* ---------- interaction ---------- */
 
+function clearMovementSelection() {
+  selectedWildCardIndex = null;
+  selectedMovementCardIndex = null;
+  selectedMovementSymbol = null;
+  pendingMovementDestination = null;
+}
+
+function uniqueMovementOptions(options) {
+  const unique = new Map();
+  options.forEach((option) => {
+    const card = state.hands?.[myId]?.[option.cardIndex];
+    const key = `${card?.id || option.cardIndex}:${option.symbol || ''}`;
+    if (!unique.has(key)) unique.set(key, option);
+  });
+  return [...unique.values()];
+}
+
+function movementOptionLabel(option) {
+  const card = state.hands?.[myId]?.[option.cardIndex];
+  if (!card || !option.symbol) return card?.name || option.cardName;
+  const terrain = option.symbol === 'machete'
+    ? 'Jungle'
+    : option.symbol === 'paddle'
+      ? 'River'
+      : 'Village';
+  return `${card.name} — ${terrain} ${card.power}`;
+}
+
+function playMovementOption(option) {
+  if (state.currentIndex !== myId) return;
+  const card = state.hands?.[myId]?.[option.cardIndex];
+  if (!card) return;
+
+  const cardEl = el.hand.querySelectorAll('.card')[option.cardIndex];
+  pendingPlayedCard = captureCardPlaySnapshot(cardEl, card);
+  clearMovementSelection();
+  renderHand();
+  renderMap();
+  renderPhaseBar();
+  renderCardControls();
+  send({
+    type: 'play_card',
+    cardIndex: option.cardIndex,
+    chosenSymbol: option.symbol,
+    destination: option.destination,
+  });
+}
+
+function onReachableHexClick(destination) {
+  const options = (state.movementOptions || [])
+    .filter(option => option.destination === destination);
+  if (options.length === 0) return;
+
+  let choices = options;
+  if (selectedMovementCardIndex !== null) {
+    choices = options.filter(option =>
+      option.cardIndex === selectedMovementCardIndex &&
+      (selectedMovementSymbol === null || option.symbol === selectedMovementSymbol)
+    );
+    if (choices.length === 0) {
+      const card = state.hands?.[myId]?.[selectedMovementCardIndex];
+      el.phaseHint.textContent = `${card?.name || 'That card'} cannot reach this hex.`;
+      return;
+    }
+  } else {
+    choices = uniqueMovementOptions(choices);
+  }
+
+  choices = uniqueMovementOptions(choices);
+  if (choices.length === 1) {
+    playMovementOption(choices[0]);
+    return;
+  }
+
+  pendingMovementDestination = destination;
+  renderCardControls();
+}
+
 function onHandCardClick(i, cardEl) {
   if (state.freePick !== null || state.gameOver || state.currentIndex !== myId) return;
   const card = state.hands[myId][i];
@@ -908,12 +1216,33 @@ function onHandCardClick(i, cardEl) {
     if (target) toggleSelectedCard(i, target.power);
   } else if (state.phase === 'buy') {
     send({ type: 'toggle_buy', cardIndex: i });
-  } else if (card.symbol === 'wild') {
-    selectedWildCardIndex = i;
+  } else if (state.phase === 'movement' && (!card.action || card.id === 'native')) {
+    const options = (state.movementOptions || []).filter(option => option.cardIndex === i);
+    if (options.length === 0) {
+      el.phaseHint.textContent = `No reachable hex for ${card.name}.`;
+      return;
+    }
+    pendingMovementDestination = null;
+    if (card.symbol === 'wild') {
+      if (selectedWildCardIndex === i) {
+        clearMovementSelection();
+      } else {
+        clearMovementSelection();
+        selectedWildCardIndex = i;
+      }
+    } else if (selectedMovementCardIndex === i) {
+      clearMovementSelection();
+    } else {
+      selectedWildCardIndex = null;
+      selectedMovementCardIndex = i;
+      selectedMovementSymbol = null;
+    }
     renderHand();
+    renderMap();
+    renderPhaseBar();
     renderCardControls();
   } else {
-    selectedWildCardIndex = null;
+    clearMovementSelection();
     pendingPlayedCard = captureCardPlaySnapshot(cardEl, card);
     send({ type: 'play_card', cardIndex: i });
   }
@@ -1029,14 +1358,14 @@ function init() {
 
   el.phaseStepMove.addEventListener('click', () => {
     selectedCardIndexes.clear();
-    selectedWildCardIndex = null;
+    clearMovementSelection();
     paymentMode = false;
     send({ type: 'set_phase', phase: 'movement' });
   });
 
   el.phaseStepBuy.addEventListener('click', () => {
     selectedCardIndexes.clear();
-    selectedWildCardIndex = null;
+    clearMovementSelection();
     paymentMode = false;
     send({ type: 'set_phase', phase: 'buy' });
   });
@@ -1044,7 +1373,7 @@ function init() {
   el.btnPhaseNext.addEventListener('click', () => {
     const nextPhase = state?.phase === 'buy' ? 'movement' : 'buy';
     selectedCardIndexes.clear();
-    selectedWildCardIndex = null;
+    clearMovementSelection();
     paymentMode = false;
     send({ type: 'set_phase', phase: nextPhase });
   });
