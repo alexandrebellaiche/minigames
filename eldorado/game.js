@@ -4,9 +4,9 @@
  */
 
 const MAPS = {
-  classic: { name: 'The Classic Route', desc: 'Beginner — mixed terrain, short path' },
-  jungle:  { name: 'Jungle Crawl',      desc: 'Standard — heavy jungle, river crossings' },
-  river:   { name: 'River Run',         desc: 'Advanced — long river & village stretches' },
+  classic: { name: 'Over the River and Through the Woods', desc: 'Beginner — a winding starter inspired by the finalized layouts' },
+  jungle:  { name: 'Short and Sweet', desc: 'Standard — a tight turn inspired by the finalized layouts' },
+  river:   { name: 'Take Out the Trash', desc: 'Advanced — a longer bend inspired by the finalized layouts' },
   isthmus: { name: 'The Isthmus',       desc: 'Expert — narrow jungle neck with river detour' },
   delta:   { name: 'The River Delta',   desc: 'Expert — many villages, rubble, and base camps' },
 };
