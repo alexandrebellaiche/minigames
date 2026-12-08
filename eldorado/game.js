@@ -300,18 +300,88 @@ function renderPhaseBar() {
 function renderMap() {
   el.map.innerHTML = '';
   const mapStyles = getComputedStyle(el.map);
-  const hexWidth = parseFloat(mapStyles.getPropertyValue('--hex-width')) || 36;
-  const hexHeight = parseFloat(mapStyles.getPropertyValue('--hex-height')) || 42;
+  const hexWidth = parseFloat(mapStyles.getPropertyValue('--hex-width')) || 46;
+  const hexHeight = parseFloat(mapStyles.getPropertyValue('--hex-height')) || 52;
   const hexStep = hexWidth;
   const hexRowStep = hexHeight * 0.75;
-  const tilePadding = parseFloat(mapStyles.getPropertyValue('--tile-padding')) || 30;
-  const tileGap = parseFloat(mapStyles.getPropertyValue('--tile-gap')) || 20;
   const tileIds = state.tileIds && state.tileIds.length ? state.tileIds : ['A', 'C', 'Jungle'];
-  const tileCount = Math.min(5, tileIds.length);
-  const tileWidth = hexWidth * 6.2 + tilePadding * 2;
-  const tileHeight = hexHeight * 6.2 + tilePadding * 2;
-  const boardWidth = tileCount * tileWidth + (tileCount - 1) * tileGap;
-  const boardHeight = tileHeight + 20;
+  const fullTileCount = tileIds.length - 1;
+  const tileCenters = state.tilePositions && state.tilePositions.length === fullTileCount
+    ? state.tilePositions
+    : Array.from({ length: fullTileCount }, (_, index) => ({ q: index * 4, r: index * 3 }));
+  const boardCells = new Map();
+  tileCenters.forEach((center, tileIndex) => {
+    for (let q = -3; q <= 3; q++) {
+      for (let r = -3; r <= 3; r++) {
+        if (Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r)) <= 3) {
+          const cell = { q: center.q + q, r: center.r + r, tileIndex };
+          boardCells.set(`${cell.q},${cell.r}`, cell);
+        }
+      }
+    }
+  });
+
+  const finishTileIndex = Number.isInteger(state.finishTileIndex)
+    ? state.finishTileIndex
+    : tileCenters.length - 1;
+  const lastTileCenter = tileCenters[finishTileIndex] || { q: 0, r: 0 };
+  const endTerrain = tileIds[tileIds.length - 1]?.toLowerCase() === 'water' ? 'river' : 'jungle';
+  for (const rOffset of [-2, -1, 0]) {
+    const qOffset = 1 - rOffset;
+    const cell = { q: lastTileCenter.q + qOffset, r: lastTileCenter.r + 3 + rOffset, tileIndex: fullTileCount, endTile: true };
+    boardCells.set(`${cell.q},${cell.r}`, cell);
+  }
+
+  const pathDirections = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
+  const firstTileCenter = tileCenters[0] || { q: 0, r: 0 };
+  const startPosition = state.startPosition || { q: -3, r: 0 };
+  const start = {
+    q: firstTileCenter.q + startPosition.q,
+    r: firstTileCenter.r + startPosition.r,
+  };
+  const goal = { q: lastTileCenter.q + 2, r: lastTileCenter.r + 2 };
+  const startKey = `${start.q},${start.r}`;
+  const goalKey = `${goal.q},${goal.r}`;
+  const previous = new Map([[startKey, null]]);
+  const queue = [start];
+  for (let head = 0; head < queue.length && !previous.has(goalKey); head++) {
+    const current = queue[head];
+    for (const [dq, dr] of pathDirections) {
+      const next = { q: current.q + dq, r: current.r + dr };
+      const key = `${next.q},${next.r}`;
+      if (boardCells.has(key) && !previous.has(key)) {
+        previous.set(key, `${current.q},${current.r}`);
+        queue.push(next);
+      }
+    }
+  }
+  const routePath = [];
+  if (previous.has(goalKey)) {
+    let key = goalKey;
+    while (key) {
+      routePath.push(key);
+      key = previous.get(key);
+    }
+    routePath.reverse();
+  }
+  const routeCellMap = new Map();
+  state.route.forEach((space, routeIndex) => {
+    const pathIndex = state.route.length <= 1
+      ? 0
+      : Math.round(routeIndex * (routePath.length - 1) / (state.route.length - 1));
+    if (routePath[pathIndex]) routeCellMap.set(routePath[pathIndex], routeIndex);
+  });
+
+  const cellValues = [...boardCells.values()];
+  const centersX = cellValues.map(({ q, r }) => (q + r / 2) * hexStep);
+  const centersY = cellValues.map(({ r }) => r * hexRowStep);
+  const padding = 22;
+  const minX = Math.min(...centersX);
+  const maxX = Math.max(...centersX);
+  const minY = Math.min(...centersY);
+  const maxY = Math.max(...centersY);
+  const boardWidth = maxX - minX + hexWidth + padding * 2;
+  const boardHeight = maxY - minY + hexHeight + padding * 2;
   const mapTrack = document.createElement('div');
   mapTrack.className = 'map-track';
   mapTrack.style.width = `${boardWidth}px`;
@@ -320,96 +390,55 @@ function renderMap() {
 
   const centers = [];
   const terrainColors = {
-    jungle: '#5e9847', river: '#75aeca', village: '#e1ba58',
-    rubble: '#aaa18c', camp: '#b85d50', mountain: '#77746d',
+    jungle: '#61a746', river: '#72c3d7', village: '#eed846',
+    rubble: '#aeb6b9', camp: '#e96a31', mountain: '#34433e',
   };
-  const terrainSymbols = {
-    jungle: '🌿', river: '≈', village: '◆',
-    rubble: '■', camp: '▲', mountain: '⬟',
-  };
+  [...boardCells.values()].sort((a, b) => (a.r - b.r) || (a.q - b.q)).forEach((coord) => {
+    const key = `${coord.q},${coord.r}`;
+    const routeIndex = routeCellMap.get(key);
+    const terrainSeed = Math.abs(coord.q * 37 + coord.r * 19 + coord.tileIndex * 13) % 100;
+    const patternedTerrain = terrainSeed < 61 ? 'jungle'
+      : terrainSeed < 76 ? 'river'
+        : terrainSeed < 91 ? 'village'
+          : terrainSeed < 96 ? 'rubble'
+            : terrainSeed < 99 ? 'mountain' : 'camp';
+    const space = routeIndex !== undefined ? state.route[routeIndex] : null;
+    const terrain = space ? space.terrain : coord.endTile ? endTerrain : patternedTerrain;
+    const left = padding + (coord.q + coord.r / 2) * hexStep - minX;
+    const top = padding + coord.r * hexRowStep - minY;
+    const hex = document.createElement('div');
+    const powerClass = space && space.power >= 2 ? ` power-${Math.min(space.power, 4)}` : '';
+    hex.className = `hex ${terrain}${space?.gate ? ' dorado' : ''}${routeIndex !== undefined ? ' route-hex' : ''}${routeIndex === 0 ? ' start-space' : ''}${powerClass}`;
+    hex.style.left = `${left}px`;
+    hex.style.top = `${top}px`;
+    hex.style.setProperty('--tile-color', terrainColors[terrain] || '#777266');
+    hex.title = space ? `${space.label}${space.power > 0 ? ` · power ${space.power}` : ''}` : 'Territory';
+    hex.innerHTML = `
+      ${space && space.power > 0 ? `<div class="power">${space.power}</div>` : ''}
+      ${routeIndex === 0 ? '<div class="label start-label">START</div>' : ''}
+      ${space?.gate ? '<div class="label">★</div>' : ''}
+    `;
 
-  const tileRouteIndexes = [];
-  for (let routeIndex = 0; routeIndex < state.route.length; routeIndex++) {
-    const tileIndex = Math.min(tileCount - 1, Math.floor(routeIndex * tileCount / state.route.length));
-    if (!tileRouteIndexes[tileIndex]) tileRouteIndexes[tileIndex] = [];
-    tileRouteIndexes[tileIndex].push(routeIndex);
-  }
-
-  for (let tileIndex = 0; tileIndex < tileCount; tileIndex++) {
-    const tileLeft = tileIndex * (tileWidth + tileGap);
-    const tile = document.createElement('div');
-    tile.className = `map-tile tile-${tileIndex}${tileIndex === 0 ? ' start-tile' : ''}${tileIndex === tileCount - 1 ? ' end-tile' : ''}`;
-    tile.style.left = `${tileLeft}px`;
-    tile.style.top = '10px';
-    tile.style.width = `${tileWidth}px`;
-    tile.style.height = `${tileHeight}px`;
-    mapTrack.appendChild(tile);
-
-    const tileLabel = document.createElement('div');
-    tileLabel.className = 'tile-letter';
-    tileLabel.textContent = tileIds[tileIndex] || (tileIndex === tileCount - 1 ? '★' : String.fromCharCode(65 + tileIndex));
-    tile.appendChild(tileLabel);
-
-    const coordinates = [];
-    for (let q = -3; q <= 3; q++) {
-      for (let r = -3; r <= 3; r++) {
-        if (Math.abs(q + r) <= 3 && Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r)) <= 3) {
-          coordinates.push({ q, r });
+    if (routeIndex !== undefined) {
+      const pieces = document.createElement('div');
+      pieces.className = 'pieces';
+      state.players.forEach((pl) => {
+        if (pl.pos === routeIndex) {
+          const piece = document.createElement('div');
+          piece.className = 'piece';
+          piece.style.backgroundColor = pl.color;
+          piece.title = `${pl.name}${pl.isAI ? ' (AI)' : ''}`;
+          pieces.appendChild(piece);
         }
-      }
+      });
+      hex.appendChild(pieces);
+      centers[routeIndex] = {
+        x: left + hexWidth / 2,
+        y: top + hexHeight / 2,
+      };
     }
-    coordinates.sort((a, b) => (a.r - b.r) || (a.q - b.q));
-
-    const routeIndexes = tileRouteIndexes[tileIndex] || [];
-    const routeCellMap = new Map();
-    routeIndexes.forEach((routeIndex, localIndex) => {
-      const position = routeIndexes.length === 1
-        ? 18
-        : Math.round(localIndex * 30 / Math.max(1, routeIndexes.length - 1) + 3);
-      routeCellMap.set(Math.min(36, position), routeIndex);
-    });
-
-    coordinates.forEach((coord, cellIndex) => {
-      const routeIndex = routeCellMap.get(cellIndex);
-      const terrainIndex = (tileIndex * 11 + cellIndex * 7) % 5;
-      const patternedTerrain = ['jungle', 'river', 'village', 'rubble', 'jungle'][terrainIndex];
-      const space = routeIndex !== undefined ? state.route[routeIndex] : null;
-      const terrain = space ? space.terrain : patternedTerrain;
-      const left = (tileWidth / 2 - hexWidth / 2) + coord.q * hexStep + coord.r * hexStep / 2;
-      const top = (tileHeight / 2 - hexHeight / 2) + coord.r * hexRowStep;
-      const hex = document.createElement('div');
-      hex.className = `hex ${terrain}${space?.gate ? ' dorado' : ''}${routeIndex !== undefined ? ' route-hex' : ''}`;
-      hex.style.left = `${left}px`;
-      hex.style.top = `${top}px`;
-      hex.style.setProperty('--tile-color', terrainColors[terrain] || '#777266');
-      hex.title = space ? `${space.label}${space.power > 0 ? ` · power ${space.power}` : ''}` : 'Territory';
-      hex.innerHTML = `
-        ${routeIndex !== undefined ? `<div class="route-symbol">${space.gate ? '★' : terrainSymbols[terrain]}</div>` : ''}
-        ${space && space.power > 0 ? `<div class="power">${space.power}</div>` : ''}
-        ${space?.gate ? '<div class="label">El Dorado</div>' : ''}
-      `;
-
-      if (routeIndex !== undefined) {
-        const pieces = document.createElement('div');
-        pieces.className = 'pieces';
-        state.players.forEach((pl) => {
-          if (pl.pos === routeIndex) {
-            const piece = document.createElement('div');
-            piece.className = 'piece';
-            piece.style.backgroundColor = pl.color;
-            piece.title = `${pl.name}${pl.isAI ? ' (AI)' : ''}`;
-            pieces.appendChild(piece);
-          }
-        });
-        hex.appendChild(pieces);
-        centers[routeIndex] = {
-          x: tileLeft + left + hexWidth / 2,
-          y: 10 + top + hexHeight / 2,
-        };
-      }
-      tile.appendChild(hex);
-    });
-  }
+    mapTrack.appendChild(hex);
+  });
 
   if (state.route.length > 1) {
     const svgNS = 'http://www.w3.org/2000/svg';

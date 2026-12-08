@@ -14,12 +14,12 @@
   --accent-dim: #8d4d16;
   --control-border: #c7bfb3;
   --control-bg: #e8e4dc;
-  --jungle:   #4a8f52;
-  --river:    #3d7fb3;
-  --village:  #c9a227;
-  --rubble:   #8a7d68;
+  --jungle:   #569f5f;
+  --river:    #4085ba;
+  --village:  #d7b33d;
+  --rubble:   #7f7970;
   --camp:     #b5484a;
-  --mountain: #7a7a7a;
+  --mountain: #615f5f;
   --gold:     #c9a227;
   --card-machete: #cfe6cf;
   --card-paddle:  #cfe0e9;
@@ -44,7 +44,7 @@ body {
 }
 
 .container {
-  max-width: 1180px;
+  max-width: 1600px;
   width: 100%;
   display: flex;
   flex-direction: column;
@@ -340,24 +340,19 @@ h1 {
 
 /* Map / route */
 .map {
-  --hex-width: 44px;
+  --hex-width: 45px;
   --hex-height: 52px;
-  --tile-padding: 20px;
-  --tile-gap: 2px;
   width: 100%;
-  min-height: 390px;
   overflow-x: auto;
   overflow-y: hidden;
   padding: 0.75rem 0;
   scrollbar-width: thin;
-  background:
-    repeating-linear-gradient(35deg, rgba(255,255,255,0.018) 0 2px, transparent 2px 7px),
-    radial-gradient(circle at 20% 30%, rgba(216, 190, 126, 0.12), transparent 32%),
-    radial-gradient(circle at 78% 65%, rgba(80, 112, 76, 0.16), transparent 34%),
-    #263029;
-  border: 1px solid rgba(223, 198, 139, 0.30);
+  border: 1px solid #a48e62;
   border-radius: 10px;
-  box-shadow: inset 0 0 36px rgba(0, 0, 0, 0.42);
+  box-shadow: inset 0 0 24px rgba(83, 62, 32, 0.12);
+  background-color: #383d41;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.12) 1px, transparent 1px);
+  background-size: 16px 16px;
 }
 
 .map-track {
@@ -376,60 +371,16 @@ h1 {
 }
 
 .map-connectors line {
-  stroke: rgba(238, 205, 130, 0.42);
-  stroke-width: 2;
+  stroke: rgba(34, 50, 42, 0.48);
+  stroke-width: 1.5;
   stroke-linecap: round;
-}
-
-.map-tile {
-  position: absolute;
-  z-index: 2;
-  clip-path: polygon(50% 0, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%);
-  border: 1px solid rgba(244, 221, 157, 0.34);
-  background:
-    radial-gradient(circle at 50% 45%, rgba(196, 174, 118, 0.10), transparent 54%),
-    rgba(35, 44, 35, 0.42);
-  box-shadow:
-    inset 0 0 24px rgba(0, 0, 0, 0.28),
-    0 5px 14px rgba(0, 0, 0, 0.30);
-}
-
-.map-tile.start-tile {
-  border-color: rgba(229, 209, 151, 0.52);
-}
-
-.map-tile.end-tile {
-  border-color: rgba(243, 199, 115, 0.72);
-  box-shadow:
-    inset 0 0 28px rgba(241, 190, 84, 0.12),
-    0 5px 14px rgba(0, 0, 0, 0.30);
-}
-
-.tile-letter {
-  position: absolute;
-  left: 50%;
-  bottom: 12px;
-  z-index: 8;
-  width: 28px;
-  height: 28px;
-  transform: translateX(-50%);
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: #f0dfae;
-  color: #4a3a20;
-  border: 2px solid #7e6942;
-  font-family: Georgia, serif;
-  font-size: 0.9rem;
-  font-weight: 800;
-  box-shadow: 0 2px 4px rgba(0,0,0,0.38);
 }
 
 .hex {
   width: var(--hex-width);
   height: var(--hex-height);
-  --tile-border: #cbb985;
-  clip-path: polygon(50% 0, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%);
+  --tile-border: #304337;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -439,64 +390,83 @@ h1 {
   z-index: 3;
   user-select: none;
   background: var(--tile-border);
-  filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.48));
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.3));
 }
 
 .hex::before {
   content: '';
   position: absolute;
-  inset: 4px;
-  clip-path: polygon(50% 0, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%);
-  background:
-    radial-gradient(circle at 28% 30%, rgba(255,255,255,0.18), transparent 24%),
-    linear-gradient(145deg, rgba(255,255,255,0.10), transparent 55%),
-    var(--tile-color);
+  inset: 1px;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  background: var(--tile-color);
   z-index: 0;
 }
 
-.hex.river::before {
-  background:
-    repeating-linear-gradient(155deg, transparent 0 8px, rgba(255,255,255,0.10) 9px 11px),
-    var(--tile-color);
+/* Texture overlays per terrain type */
+.hex::after {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  opacity: 0.28;
+  pointer-events: none;
+  z-index: 1;
 }
 
-.hex.jungle::before {
-  background:
-    radial-gradient(circle at 25% 35%, rgba(20,70,32,0.38) 0 5px, transparent 6px),
-    radial-gradient(circle at 72% 62%, rgba(20,70,32,0.30) 0 7px, transparent 8px),
-    var(--tile-color);
+.hex.jungle::after {
+  background-image:
+    repeating-linear-gradient(45deg, rgba(0,0,0,0.09) 0 2px, transparent 2px 4px),
+    repeating-linear-gradient(-45deg, rgba(255,255,255,0.06) 0 2px, transparent 2px 4px);
 }
 
-.hex.village::before {
-  background:
-    repeating-linear-gradient(45deg, rgba(255,255,255,0.06) 0 5px, transparent 5px 10px),
-    var(--tile-color);
+.hex.river::after {
+  background-image:
+    repeating-linear-gradient(90deg, rgba(255,255,255,0.13) 0 2px, transparent 2px 4px);
 }
 
-.hex.rubble::before,
-.hex.mountain::before {
-  background:
-    radial-gradient(circle at 30% 65%, rgba(255,255,255,0.13) 0 4px, transparent 5px),
-    radial-gradient(circle at 68% 32%, rgba(0,0,0,0.16) 0 6px, transparent 7px),
-    var(--tile-color);
+.hex.village::after {
+  background-image: radial-gradient(circle, rgba(0,0,0,0.11) 1px, transparent 1px);
+  background-size: 10px 10px;
 }
 
-.hex.camp::before {
-  background:
-    radial-gradient(circle at 50% 70%, rgba(255,220,170,0.18) 0 7px, transparent 8px),
-    var(--tile-color);
+.hex.rubble::after {
+  background-image:
+    repeating-linear-gradient(0deg, rgba(0,0,0,0.13) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgba(0,0,0,0.13) 0 1px, transparent 1px 3px);
 }
 
-.hex.start { --tile-border: #eee0ad; }
+.hex.camp::after {
+  background-image:
+    repeating-linear-gradient(0deg, rgba(0,0,0,0.11) 0 2px, transparent 2px 6px),
+    repeating-linear-gradient(90deg, rgba(0,0,0,0.11) 0 2px, transparent 2px 6px);
+}
+
+.hex.mountain::after {
+  background-image:
+    repeating-linear-gradient(60deg, rgba(0,0,0,0.13) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(-60deg, rgba(0,0,0,0.13) 0 1px, transparent 1px 3px);
+}
+
+/* Power-based darkening of the inner fill (denser terrain = darker) */
+.hex.power-2::before { filter: brightness(0.78); }
+.hex.power-3::before { filter: brightness(0.6); }
+.hex.power-4::before { filter: brightness(0.48); }
+
 .hex.dorado {
-  --tile-border: #f3c873;
+  --tile-border: #8d712d;
   color: #3a2810;
   background: var(--tile-border);
 }
 .hex.dorado::before {
-  background:
-    radial-gradient(circle, rgba(255,244,173,0.55), transparent 60%),
-    #d99b31;
+  background: #f0d743;
+}
+
+.hex.start-space {
+  --tile-border: #f3d37c;
+}
+
+.hex .start-label {
+  color: #302316;
 }
 
 .hex .symbol { position: relative; z-index: 2; font-size: 1.45rem; line-height: 1; text-shadow: 0 1px 2px rgba(0,0,0,0.35); }
@@ -527,16 +497,7 @@ h1 {
   line-height: 1.05;
 }
 .hex.dorado .symbol { font-size: 1.8rem; }
-.hex.route-hex {
-  filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.48)) brightness(1.08);
-}
-.hex .route-symbol {
-  position: relative;
-  z-index: 2;
-  font-size: 1.15rem;
-  line-height: 1;
-  text-shadow: 0 1px 2px rgba(0,0,0,0.35);
-}
+.hex.route-hex { filter: brightness(1.08); }
 
 .hex .pieces {
   position: absolute;
@@ -560,15 +521,10 @@ h1 {
 
 @media (max-width: 500px) {
   .map {
-    --hex-width: 32px;
+    --hex-width: 32.9px;
     --hex-height: 38px;
-    --tile-padding: 18px;
-    --tile-gap: 2px;
-    min-height: 300px;
   }
 
-  .hex .symbol,
-  .hex .route-symbol { font-size: 0.95rem; }
   .hex .power { min-width: 17px; height: 17px; font-size: 0.58rem; }
   .hex .label { max-width: 38px; font-size: 0.42rem; }
   .hex .pieces { bottom: 5px; }
