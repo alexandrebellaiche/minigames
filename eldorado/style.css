@@ -533,32 +533,32 @@ h1 {
 .hex.dorado .symbol { font-size: 1.8rem; }
 .hex.route-hex { filter: brightness(1.08); }
 
-/* Highlighting: heartbeat pulse - slow dim-to-bright color cycle */
+/* Highlighting: heartbeat pulse - starts bright, dims, then bright again */
 @keyframes heartbeat {
-  0%, 100% {
-    border-color: rgba(255, 213, 72, 0.35);
-    box-shadow: 0 0 8px rgba(255, 213, 72, 0.3);
-    transform: scale(1);
-  }
-  12% {
-    border-color: #ffd548;
-    box-shadow: 0 0 18px rgba(255, 213, 72, 0.6);
-    transform: scale(1.02);
-  }
-  25% {
-    border-color: #fff3a0;
-    box-shadow: 0 0 28px rgba(255, 213, 72, 0.85);
+  0% {
+    border-color: #fff;
+    box-shadow: 0 0 24px rgba(255, 255, 255, 0.9);
     transform: scale(1.05);
   }
-  40% {
-    border-color: rgba(255, 243, 160, 0.6);
-    box-shadow: 0 0 14px rgba(255, 213, 72, 0.45);
+  15% {
+    border-color: rgba(255, 213, 72, 0.4);
+    box-shadow: 0 0 10px rgba(255, 213, 72, 0.35);
     transform: scale(1);
   }
-  100% {
-    border-color: rgba(255, 213, 72, 0.35);
-    box-shadow: 0 0 8px rgba(255, 213, 72, 0.3);
+  70% {
+    border-color: rgba(255, 213, 72, 0.25);
+    box-shadow: 0 0 6px rgba(255, 213, 72, 0.25);
     transform: scale(1);
+  }
+  85% {
+    border-color: rgba(255, 213, 72, 0.5);
+    box-shadow: 0 0 16px rgba(255, 213, 72, 0.55);
+    transform: scale(1.02);
+  }
+  100% {
+    border-color: #fff;
+    box-shadow: 0 0 24px rgba(255, 255, 255, 0.9);
+    transform: scale(1.05);
   }
 }
 
@@ -570,12 +570,12 @@ h1 {
 .hex.highlighted.interactive:hover,
 .hex.highlighted.interactive:focus-visible {
   animation: heartbeat 1.8s ease-in-out infinite;
-  transform: scale(1.05);
+  transform: scale(1.08);
 }
 .hex.highlighted.selected {
   animation: heartbeat 1.2s ease-in-out infinite;
   border-color: #fff;
-  box-shadow: 0 0 20px rgba(255, 255, 255, 0.9);
+  box-shadow: 0 0 24px rgba(255, 255, 255, 0.95);
 }
 
 .hex .pieces {
