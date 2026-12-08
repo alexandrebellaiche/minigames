@@ -27,8 +27,8 @@
 - The server checks that the requesting player owns the active turn before it accepts card play, purchase selection, buying, special-space entry, card removal, or turn-end intents.
 
 ### Maps
-- Five preset linear routes mimicking the game's suggested set layouts: **The Classic Route** (beginner), **Jungle Crawl** (standard), **River Run** (advanced), **The Isthmus** (expert), **The River Delta** (expert).
-- The client renders each preset as a composition of 37-space hex tile clusters, using named base-game tile combinations and end tiles; the server keeps the route as a linear sequence for movement.
+- Five preset linear routes inspired by layouts in `map_design`: **Over the River and Through the Woods** (beginner), **Short and Sweet** (standard), **Take Out the Trash** (advanced), **The Isthmus** (expert), and **The River Delta** (expert).
+- Each preset places its start on the outer edge of the first 37-space hex tile and renders that space as a marked entrance. The client joins side-aligned tile clusters into a continuous board, with explicit axial placements for winding layouts and a three-space finish tile; server-side movement remains linear.
 - Each route ends at the gate to El Dorado. Route is chosen when the room is created.
 
 ### Card interaction

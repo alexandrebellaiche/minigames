@@ -91,10 +91,12 @@ const STARTING_DECK_IDS = [
 
 const MAPS = {
   classic: {
-    name: 'The Classic Route',
-    desc: 'Beginner — mixed terrain, short path',
-    tiles: ['A', 'C', 'Jungle'],
+    name: 'Over the River and Through the Woods',
+    desc: 'Beginner — a winding starter inspired by the finalized layouts',
+    tiles: ['A', 'C', 'K', 'Jungle'],
     difficulty: 'Beginner',
+    tilePositions: [{q:0,r:0},{q:4,r:3},{q:11,r:-1}],
+    startPosition: {q:-3,r:0},
     spaces: [
       {id:'start',terrain:'jungle',power:0,label:'Start',gate:false},
       {id:'a1',terrain:'jungle',power:1,label:'Jungle',gate:false},
@@ -112,10 +114,12 @@ const MAPS = {
     ],
   },
   jungle: {
-    name: 'Jungle Crawl',
-    desc: 'Standard — heavy jungle, river crossings',
+    name: 'Short and Sweet',
+    desc: 'Standard — a tight turn inspired by the finalized layouts',
     tiles: ['B', 'D', 'H', 'Jungle'],
     difficulty: 'Standard',
+    tilePositions: [{q:0,r:0},{q:7,r:-4},{q:11,r:-1}],
+    startPosition: {q:-3,r:0},
     spaces: [
       {id:'start',terrain:'jungle',power:0,label:'Start',gate:false},
       {id:'b1',terrain:'jungle',power:1,label:'Jungle',gate:false},
@@ -135,10 +139,12 @@ const MAPS = {
     ],
   },
   river: {
-    name: 'River Run',
-    desc: 'Advanced — long river & village stretches',
+    name: 'Take Out the Trash',
+    desc: 'Advanced — a longer bend inspired by the finalized layouts',
     tiles: ['B', 'C', 'E', 'Water'],
     difficulty: 'Advanced',
+    tilePositions: [{q:0,r:0},{q:4,r:3},{q:8,r:6}],
+    startPosition: {q:-3,r:0},
     spaces: [
       {id:'start',terrain:'village',power:0,label:'Start',gate:false},
       {id:'c1',terrain:'river',power:1,label:'River',gate:false},
@@ -162,6 +168,8 @@ const MAPS = {
     desc: 'Expert — narrow jungle neck with river detour',
     tiles: ['A', 'I', 'M', 'Jungle'],
     difficulty: 'Expert',
+    tilePositions: [{q:0,r:0},{q:7,r:-4},{q:11,r:-1}],
+    startPosition: {q:-3,r:0},
     spaces: [
       {id:'start',terrain:'jungle',power:0,label:'Start',gate:false},
       {id:'d1',terrain:'jungle',power:1,label:'Jungle',gate:false},
@@ -182,8 +190,11 @@ const MAPS = {
   delta: {
     name: 'The River Delta',
     desc: 'Expert — many villages, rubble, and base camps',
-    tiles: ['A', 'C', 'F', 'N', 'Water'],
+    tiles: ['A', 'C', 'F', 'N', 'P', 'Water'],
     difficulty: 'Expert',
+    tilePositions: [{q:0,r:0},{q:4,r:3},{q:11,r:-1},{q:18,r:-5},{q:-3,r:7}],
+    finishTileIndex: 3,
+    startPosition: {q:-3,r:0},
     spaces: [
       {id:'start',terrain:'village',power:0,label:'Start',gate:false},
       {id:'e1',terrain:'river',power:1,label:'River',gate:false},
@@ -770,6 +781,9 @@ class Game {
       mapName: MAPS[this.mapKey].name,
       mapDifficulty: MAPS[this.mapKey].difficulty,
       tileIds: MAPS[this.mapKey].tiles,
+      tilePositions: MAPS[this.mapKey].tilePositions,
+      finishTileIndex: MAPS[this.mapKey].finishTileIndex,
+      startPosition: MAPS[this.mapKey].startPosition,
       players: this.players.map(pl => ({
         id: pl.id, name: pl.name, color: pl.color, isAI: pl.isAI,
         pos: pl.pos, handSize: pl.hand.length, deckSize: pl.deck.length, discardSize: pl.discard.length,
