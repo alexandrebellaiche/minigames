@@ -246,6 +246,39 @@ function terrainFor(space) {
   return TERRAIN[space.terrain];
 }
 
+function hexDistance(a, b) {
+  return Math.max(Math.abs(a.q - b.q), Math.abs(a.r - b.r), Math.abs(a.q + a.r - b.q - b.r));
+}
+
+function routeCoordinatesFor(map) {
+  const firstTile = map.tilePositions[0] || { q: 0, r: 0 };
+  const startPosition = map.startPosition || { q: -3, r: 0 };
+  const finishTileIndex = Number.isInteger(map.finishTileIndex)
+    ? map.finishTileIndex
+    : map.tilePositions.length - 1;
+  const finishTile = map.tilePositions[finishTileIndex] || firstTile;
+  const goal = { q: finishTile.q + 2, r: finishTile.r + 2 };
+  const directions = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
+  const coordinates = [{
+    q: firstTile.q + startPosition.q,
+    r: firstTile.r + startPosition.r,
+  }];
+  const visited = new Set([`${coordinates[0].q},${coordinates[0].r}`]);
+
+  while (coordinates.length < map.spaces.length) {
+    const current = coordinates[coordinates.length - 1];
+    const next = directions
+      .map(([dq, dr]) => ({ q: current.q + dq, r: current.r + dr }))
+      .filter(coordinate => !visited.has(`${coordinate.q},${coordinate.r}`))
+      .sort((a, b) => hexDistance(a, goal) - hexDistance(b, goal))[0];
+    if (!next) throw new Error(`Could not create an adjacent route for ${map.name}.`);
+    coordinates.push(next);
+    visited.add(`${next.q},${next.r}`);
+  }
+
+  return coordinates;
+}
+
 function symbolChar(sym) {
   return { machete: '🌿', paddle: '🌊', coin: '🪙' }[sym] || '🪄';
 }
@@ -258,6 +291,7 @@ class Game {
     this.mode = mode; // 'ai' | '2p'
     this.mapKey = mapKey;
     this.route = MAPS[mapKey].spaces;
+    this.routeCoordinates = routeCoordinatesFor(MAPS[mapKey]);
     this.players = players.map((p, i) => ({
       id: p.id,
       name: p.name,
@@ -350,6 +384,7 @@ class Game {
     let power = card.power;
     let steps = 0;
     while (pos < this.route.length - 1) {
+      if (hexDistance(this.routeCoordinates[pos], this.routeCoordinates[pos + 1]) !== 1) break;
       const next = this.route[pos + 1];
       if (next.terrain === 'mountain') break;
       if (this.occupied(pos + 1)) break;
@@ -399,6 +434,9 @@ class Game {
     if (!Array.isArray(cardIndexes)) return { ok: false, error: 'Select cards to spend.' };
     const targetIndex = p.pos + 1;
     const target = this.route[targetIndex];
+    if (target && hexDistance(this.routeCoordinates[p.pos], this.routeCoordinates[targetIndex]) !== 1) {
+      return { ok: false, error: 'The next space is not adjacent.' };
+    }
     if (!target || !['rubble', 'camp'].includes(target.terrain)) {
       return { ok: false, error: 'The next space does not require cards.' };
     }
@@ -472,7 +510,12 @@ class Game {
       case 'native': {
         const p2 = this.players[this.currentIndex];
         const target = p2.pos + 1;
-        if (target < this.route.length && !this.occupied(target) && this.route[target].terrain !== 'mountain') {
+        if (
+          target < this.route.length &&
+          hexDistance(this.routeCoordinates[p2.pos], this.routeCoordinates[target]) === 1 &&
+          !this.occupied(target) &&
+          this.route[target].terrain !== 'mountain'
+        ) {
           p2.pos = target;
           if (this.route[target].gate) this.reachElDorado(p2);
           else this.message = `${card.name}: moved 1 space.`;
@@ -789,6 +832,7 @@ class Game {
       tilePositions: MAPS[this.mapKey].tilePositions,
       finishTileIndex: MAPS[this.mapKey].finishTileIndex,
       startPosition: MAPS[this.mapKey].startPosition,
+      routeCoordinates: this.routeCoordinates,
       players: this.players.map(pl => ({
         id: pl.id, name: pl.name, color: pl.color, isAI: pl.isAI,
         pos: pl.pos, handSize: pl.hand.length, deckSize: pl.deck.length, discardSize: pl.discard.length,
