@@ -93,9 +93,13 @@ const MAPS = {
   classic: {
     name: 'Over the River and Through the Woods',
     desc: 'Beginner — a winding starter inspired by the finalized layouts',
-    tiles: ['A', 'C', 'K', 'Jungle'],
+    tiles: ['B', 'R', 'C', 'K', 'F', 'P', 'N', 'H', 'J', 'Jungle'],
     difficulty: 'Beginner',
-    tilePositions: [{q:0,r:0},{q:4,r:3},{q:11,r:-1}],
+    tilePositions: [
+      {q:0,r:0},{q:4,r:3},{q:11,r:-1},{q:18,r:-5},{q:22,r:-2},
+      {q:26,r:1},{q:19,r:5},{q:12,r:9},{q:8,r:6},
+    ],
+    finishTileIndex: 5,
     startPosition: {q:-3,r:0},
     spaces: [
       {id:'start',terrain:'jungle',power:0,label:'Start',gate:false},
@@ -116,9 +120,9 @@ const MAPS = {
   jungle: {
     name: 'Short and Sweet',
     desc: 'Standard — a tight turn inspired by the finalized layouts',
-    tiles: ['B', 'D', 'H', 'Jungle'],
+    tiles: ['A', 'O', 'H', 'R', 'F', 'D', 'Jungle'],
     difficulty: 'Standard',
-    tilePositions: [{q:0,r:0},{q:7,r:-4},{q:11,r:-1}],
+    tilePositions: [{q:0,r:0},{q:4,r:3},{q:11,r:-1},{q:18,r:-5},{q:22,r:-2},{q:29,r:-6}],
     startPosition: {q:-3,r:0},
     spaces: [
       {id:'start',terrain:'jungle',power:0,label:'Start',gate:false},
@@ -141,9 +145,10 @@ const MAPS = {
   river: {
     name: 'Take Out the Trash',
     desc: 'Advanced — a longer bend inspired by the finalized layouts',
-    tiles: ['B', 'C', 'E', 'Water'],
+    tiles: ['A', 'L', 'F', 'I', 'H', 'D', 'R', 'Jungle'],
     difficulty: 'Advanced',
-    tilePositions: [{q:0,r:0},{q:4,r:3},{q:8,r:6}],
+    tilePositions: [{q:0,r:0},{q:7,r:-4},{q:14,r:-8},{q:18,r:-5},{q:25,r:-9},{q:22,r:-2},{q:15,r:2}],
+    finishTileIndex: 4,
     startPosition: {q:-3,r:0},
     spaces: [
       {id:'start',terrain:'village',power:0,label:'Start',gate:false},
@@ -835,8 +840,8 @@ function makeRoomId() {
 
 function createGame({ name, mode, mapKey }) {
   const roomId = makeRoomId();
-  const color1 = mode === 'ai' ? '#d4af37' : '#d4af37';
-  const color2 = '#4a9e5c';
+  const color1 = '#8e44ad';   // purple — distinct from all terrain colors
+  const color2 = '#f39c12';   // orange — distinct from all terrain colors
   const players = [
     { id: 0, name, color: color1, isAI: false },
     { id: 1, name: mode === 'ai' ? 'El Dorado AI' : 'Player 2', color: color2, isAI: mode === 'ai' },

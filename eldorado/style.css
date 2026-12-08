@@ -402,49 +402,58 @@ h1 {
   z-index: 0;
 }
 
-/* Texture overlays per terrain type */
+/* Texture overlays per terrain type — simple, representative patterns */
 .hex::after {
   content: '';
   position: absolute;
   inset: 1px;
   clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
-  opacity: 0.28;
+  opacity: 0.35;
   pointer-events: none;
   z-index: 1;
+  mix-blend-mode: overlay;
 }
 
 .hex.jungle::after {
-  background-image:
-    repeating-linear-gradient(45deg, rgba(0,0,0,0.09) 0 2px, transparent 2px 4px),
-    repeating-linear-gradient(-45deg, rgba(255,255,255,0.06) 0 2px, transparent 2px 4px);
+  /* leaf dots */
+  background-image: radial-gradient(circle, rgba(0,0,0,0.18) 1px, transparent 1px);
+  background-size: 12px 12px;
 }
 
 .hex.river::after {
-  background-image:
-    repeating-linear-gradient(90deg, rgba(255,255,255,0.13) 0 2px, transparent 2px 4px);
+  /* water flow lines */
+  background-image: repeating-linear-gradient(0deg, rgba(255,255,255,0.22) 0 2px, transparent 2px 8px);
 }
 
 .hex.village::after {
-  background-image: radial-gradient(circle, rgba(0,0,0,0.11) 1px, transparent 1px);
-  background-size: 10px 10px;
+  /* settlement dots */
+  background-image: radial-gradient(circle, rgba(0,0,0,0.16) 1px, transparent 1px);
+  background-size: 14px 14px;
 }
 
 .hex.rubble::after {
+  /* loose rock speckles */
   background-image:
-    repeating-linear-gradient(0deg, rgba(0,0,0,0.13) 0 1px, transparent 1px 3px),
-    repeating-linear-gradient(90deg, rgba(0,0,0,0.13) 0 1px, transparent 1px 3px);
+    radial-gradient(circle, rgba(0,0,0,0.2) 1px, transparent 1px),
+    radial-gradient(circle, rgba(255,255,255,0.15) 1px, transparent 1px);
+  background-size: 10px 10px;
+  background-position: 0 0, 5px 5px;
 }
 
 .hex.camp::after {
+  /* tent stake lines */
   background-image:
-    repeating-linear-gradient(0deg, rgba(0,0,0,0.11) 0 2px, transparent 2px 6px),
-    repeating-linear-gradient(90deg, rgba(0,0,0,0.11) 0 2px, transparent 2px 6px);
+    repeating-linear-gradient(45deg, rgba(0,0,0,0.18) 0 2px, transparent 2px 6px),
+    repeating-linear-gradient(-45deg, rgba(0,0,0,0.18) 0 2px, transparent 2px 6px);
 }
 
 .hex.mountain::after {
+  /* rock speckles */
   background-image:
-    repeating-linear-gradient(60deg, rgba(0,0,0,0.13) 0 1px, transparent 1px 3px),
-    repeating-linear-gradient(-60deg, rgba(0,0,0,0.13) 0 1px, transparent 1px 3px);
+    radial-gradient(circle, rgba(0,0,0,0.25) 1px, transparent 1px),
+    radial-gradient(circle, rgba(255,255,255,0.12) 1px, transparent 1px);
+  background-size: 9px 9px;
+  background-position: 0 0, 4px 4px;
 }
 
 /* Power-based darkening of the inner fill (denser terrain = darker) */
@@ -466,7 +475,12 @@ h1 {
 }
 
 .hex .start-label {
+  position: absolute;
+  top: 5px;
+  left: 0;
+  right: 0;
   color: #302316;
+  font-size: 0.4rem;
 }
 
 .hex .symbol { position: relative; z-index: 2; font-size: 1.45rem; line-height: 1; text-shadow: 0 1px 2px rgba(0,0,0,0.35); }
