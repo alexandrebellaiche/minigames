@@ -302,7 +302,7 @@ function renderMap() {
   const mapStyles = getComputedStyle(el.map);
   const hexWidth = parseFloat(mapStyles.getPropertyValue('--hex-width')) || 36;
   const hexHeight = parseFloat(mapStyles.getPropertyValue('--hex-height')) || 42;
-  const hexStep = hexWidth * 0.82;
+  const hexStep = hexWidth;
   const hexRowStep = hexHeight * 0.75;
   const tilePadding = parseFloat(mapStyles.getPropertyValue('--tile-padding')) || 30;
   const tileGap = parseFloat(mapStyles.getPropertyValue('--tile-gap')) || 20;
@@ -375,8 +375,8 @@ function renderMap() {
       const patternedTerrain = ['jungle', 'river', 'village', 'rubble', 'jungle'][terrainIndex];
       const space = routeIndex !== undefined ? state.route[routeIndex] : null;
       const terrain = space ? space.terrain : patternedTerrain;
-      const left = tilePadding + (coord.q * hexStep) + (coord.r * hexStep / 2) + (tileWidth / 2 - hexWidth / 2);
-      const top = tilePadding + coord.r * hexRowStep + (tileHeight / 2 - hexHeight * 3);
+      const left = (tileWidth / 2 - hexWidth / 2) + coord.q * hexStep + coord.r * hexStep / 2;
+      const top = (tileHeight / 2 - hexHeight / 2) + coord.r * hexRowStep;
       const hex = document.createElement('div');
       hex.className = `hex ${terrain}${space?.gate ? ' dorado' : ''}${routeIndex !== undefined ? ' route-hex' : ''}`;
       hex.style.left = `${left}px`;
