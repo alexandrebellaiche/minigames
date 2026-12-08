@@ -533,23 +533,34 @@ h1 {
 .hex.dorado .symbol { font-size: 1.8rem; }
 .hex.route-hex { filter: brightness(1.08); }
 
-/* Highlighting: replace tile border with a shiny white border that fades in/out */
+/* Highlighting: twinkling color pulse instead of white border */
+@keyframes twinkle {
+  0%, 100% {
+    border-color: rgba(255, 213, 72, 0.7);
+    box-shadow: 0 0 10px rgba(255, 213, 72, 0.5);
+  }
+  50% {
+    border-color: #ffd548;
+    box-shadow: 0 0 24px rgba(255, 213, 72, 0.9);
+  }
+}
+
 .hex.highlighted {
   z-index: 6;
-  border: 3px solid #fff;
-  box-shadow: 0 0 12px rgba(255, 255, 255, 0.7);
-  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+  border: 3px solid #ffd548;
+  animation: twinkle 2s ease-in-out infinite;
+  transition: transform 0.2s ease;
 }
 .hex.highlighted.interactive { cursor: pointer; }
 .hex.highlighted.interactive:hover,
 .hex.highlighted.interactive:focus-visible {
-  border: 3px solid #fff;
-  box-shadow: 0 0 20px rgba(255, 255, 255, 1), 0 0 6px #fff;
+  animation: twinkle 1s ease-in-out infinite;
   transform: scale(1.05);
 }
 .hex.highlighted.selected {
+  animation: twinkle 1.2s ease-in-out infinite;
   border: 3px solid #fff;
-  box-shadow: 0 0 24px rgba(255, 255, 255, 1), 0 0 10px #fff;
+  box-shadow: 0 0 20px rgba(255, 255, 255, 0.9);
 }
 
 .hex .pieces {
