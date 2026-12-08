@@ -549,10 +549,10 @@ function renderMap() {
       option.cardIndex === selectedMovementCardIndex &&
       (selectedMovementSymbol === null || option.symbol === selectedMovementSymbol)
     );
-    const reachableClass = reachability
-      ? ` reachable${canMoveToHex ? ' reachable-interactive' : ''}${selectedCardCanReach ? ' reachable-selected' : ''}`
+    const highlightClass = reachability
+      ? ` highlighted${canMoveToHex ? ' interactive' : ''}${selectedCardCanReach ? ' selected' : ''}`
       : '';
-    hex.className = `hex ${terrain}${space?.gate ? ' dorado' : ''}${routeIndex !== undefined ? ' route-hex' : ''}${routeIndex === 0 ? ' start-space' : ''}${powerClass}${reachableClass}`;
+    hex.className = `hex ${terrain}${space?.gate ? ' dorado' : ''}${routeIndex !== undefined ? ' route-hex' : ''}${routeIndex === 0 ? ' start-space' : ''}${powerClass}${highlightClass}`;
     hex.style.left = `${left}px`;
     hex.style.top = `${top}px`;
     hex.style.setProperty('--tile-color', terrainColors[terrain] || '#777266');

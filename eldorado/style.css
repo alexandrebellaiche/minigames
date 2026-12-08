@@ -534,30 +534,24 @@ h1 {
 }
 .hex.dorado .symbol { font-size: 1.8rem; }
 .hex.route-hex { filter: brightness(1.08); }
-.hex.reachable {
+
+/* Highlighting: replace tile border with a shiny white border that fades in/out */
+.hex.highlighted {
   z-index: 6;
-  transform: scale(1.045);
-  filter: drop-shadow(0 0 2px #fff8cc) drop-shadow(0 0 7px rgba(255, 213, 72, 0.9));
-  transition: transform 120ms ease, filter 120ms ease;
+  border: 3px solid #fff;
+  box-shadow: 0 0 12px rgba(255, 255, 255, 0.7);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
 }
-.hex.reachable-interactive { cursor: pointer; }
-.hex.reachable::before {
-  box-shadow:
-    inset 0 0 0 2px rgba(31, 48, 34, 0.95),
-    inset 0 0 0 5px #fff3a0,
-    inset 0 0 12px rgba(255, 226, 92, 0.65);
+.hex.highlighted.interactive { cursor: pointer; }
+.hex.highlighted.interactive:hover,
+.hex.highlighted.interactive:focus-visible {
+  border: 3px solid #fff;
+  box-shadow: 0 0 20px rgba(255, 255, 255, 1), 0 0 6px #fff;
+  transform: scale(1.05);
 }
-.hex.reachable-interactive:hover,
-.hex.reachable-interactive:focus-visible {
-  z-index: 7;
-  transform: scale(1.12);
-  filter: drop-shadow(0 0 3px #fff) drop-shadow(0 0 10px rgba(255, 220, 74, 1));
-}
-.hex.reachable-selected::before {
-  box-shadow:
-    inset 0 0 0 2px rgba(31, 48, 34, 0.95),
-    inset 0 0 0 5px #fff,
-    inset 0 0 15px rgba(255, 228, 95, 0.8);
+.hex.highlighted.selected {
+  border: 3px solid #fff;
+  box-shadow: 0 0 24px rgba(255, 255, 255, 1), 0 0 10px #fff;
 }
 
 .hex .pieces {
