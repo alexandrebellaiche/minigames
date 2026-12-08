@@ -454,9 +454,7 @@ h1 {
 
 .hex.mountain { --terrain-icon: url("artwork/terrains/mountain.png"); }
 .hex.mountain::before {
-  background:
-    linear-gradient(135deg, transparent 44%, rgba(238,235,216,0.55) 45% 49%, transparent 50%),
-    linear-gradient(145deg, #b8b8aa 0%, var(--tile-color) 55%, #414b48 100%);
+  background: linear-gradient(145deg, #b8b8aa 0%, var(--tile-color) 55%, #414b48 100%);
 }
 
 .hex.power-2::after {
