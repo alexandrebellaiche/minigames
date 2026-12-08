@@ -446,27 +446,17 @@ h1 {
     linear-gradient(145deg, #c9cfcb, var(--tile-color) 55%, #777d7a);
 }
 
-.hex.camp {
-  /* No terrain icon - camps have their own gradient identity */
-}
+.hex.camp { --terrain-icon: url("artwork/terrains/camp.png"); }
 .hex.camp::before {
   background:
     linear-gradient(145deg, #f3a75c 0%, var(--tile-color) 55%, #a94438 100%);
 }
-.hex.camp::after {
-  background-image: none;
-}
 
-.hex.mountain {
-  /* No terrain icon - mountains have their own gradient identity */
-}
+.hex.mountain { --terrain-icon: url("artwork/terrains/mountain.png"); }
 .hex.mountain::before {
   background:
     linear-gradient(135deg, transparent 44%, rgba(238,235,216,0.55) 45% 49%, transparent 50%),
     linear-gradient(145deg, #b8b8aa 0%, var(--tile-color) 55%, #414b48 100%);
-}
-.hex.mountain::after {
-  background-image: none;
 }
 
 .hex.power-2::after {
@@ -552,7 +542,10 @@ h1 {
 }
 .hex.reachable-interactive { cursor: pointer; }
 .hex.reachable::before {
-  box-shadow: inset 0 0 0 3px #fff3a0, inset 0 0 12px rgba(255, 226, 92, 0.65);
+  box-shadow:
+    inset 0 0 0 2px rgba(31, 48, 34, 0.95),
+    inset 0 0 0 5px #fff3a0,
+    inset 0 0 12px rgba(255, 226, 92, 0.65);
 }
 .hex.reachable-interactive:hover,
 .hex.reachable-interactive:focus-visible {
@@ -561,7 +554,10 @@ h1 {
   filter: drop-shadow(0 0 3px #fff) drop-shadow(0 0 10px rgba(255, 220, 74, 1));
 }
 .hex.reachable-selected::before {
-  box-shadow: inset 0 0 0 4px #fff, inset 0 0 15px rgba(255, 228, 95, 0.8);
+  box-shadow:
+    inset 0 0 0 2px rgba(31, 48, 34, 0.95),
+    inset 0 0 0 5px #fff,
+    inset 0 0 15px rgba(255, 228, 95, 0.8);
 }
 
 .hex .pieces {
