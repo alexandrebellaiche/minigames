@@ -53,6 +53,7 @@ const pendingMessages = [];
 let myId = null;
 let myColor = null;
 let state = null;
+let mapCenters = null;
 let selectedCardIndexes = new Set();
 let selectedWildCardIndex = null;
 let paymentMode = false;
@@ -246,6 +247,19 @@ function render() {
   renderCardControls();
   renderMessage();
   renderEndTurn();
+  scrollToPlayer();
+}
+
+function scrollToPlayer() {
+  if (!mapCenters || !el.map) return;
+  const pi = state.currentIndex;
+  if (pi === undefined || pi >= mapCenters.length) return;
+  const center = mapCenters[pi];
+  const mapEl = el.map;
+  const hWidth = mapEl.clientWidth / 2;
+  const hHeight = mapEl.clientHeight / 2;
+  mapEl.scrollLeft = center.x - hWidth;
+  mapEl.scrollTop = center.y - hHeight;
 }
 
 function renderHud() {
@@ -455,6 +469,7 @@ function renderMap() {
       connectors.appendChild(line);
     }
   }
+  mapCenters = centers;
 }
 
 function renderHand() {
