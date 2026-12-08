@@ -380,6 +380,7 @@ h1 {
 .hex {
   width: var(--hex-width);
   height: var(--hex-height);
+  --terrain-icon: none;
   --tile-border: #304337;
   clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
   display: flex;
@@ -411,84 +412,87 @@ h1 {
   position: absolute;
   inset: 1px;
   clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
-  opacity: 0.4;
+  opacity: 0.6;
   pointer-events: none;
   z-index: 1;
+  filter: grayscale(0.5);
+  background-image: var(--terrain-icon);
+  background-size: auto 14px;
+  background-position: center;
+  background-repeat: no-repeat;
 }
 
+.hex.jungle { --terrain-icon: url("artwork/machete.png"); }
 .hex.jungle::before {
   background:
     linear-gradient(145deg, #85bd52, var(--tile-color) 48%, #367440);
 }
-.hex.jungle::after {
-  background: repeating-linear-gradient(
-    125deg,
-    transparent 0 14px,
-    rgba(24,67,34,0.32) 15px 16px,
-    transparent 17px 28px
-  );
-}
 
+.hex.river { --terrain-icon: url("artwork/paddle.png"); }
 .hex.river::before {
   background:
     linear-gradient(155deg, #92deea 0%, var(--tile-color) 48%, #276eaa 100%);
 }
-.hex.river::after {
-  background: radial-gradient(
-    ellipse at 34% 38%,
-    transparent 0 7px,
-    rgba(231,255,251,0.45) 8px 9px,
-    transparent 10px
-  );
-}
 
+.hex.village { --terrain-icon: url("artwork/coin.png"); }
 .hex.village::before {
   background:
     linear-gradient(145deg, #f8e58a 0%, var(--tile-color) 54%, #bb872c 100%);
 }
-.hex.village::after {
-  background: repeating-linear-gradient(
-    45deg,
-    transparent 0 14px,
-    rgba(130,82,27,0.28) 15px 16px,
-    transparent 17px 28px
-  );
-}
 
+.hex.rubble { --terrain-icon: url("artwork/rubble.png"); }
 .hex.rubble::before {
   background:
     linear-gradient(145deg, #c9cfcb, var(--tile-color) 55%, #777d7a);
 }
-.hex.rubble::after {
-  background-image: radial-gradient(circle, rgba(40,46,43,0.35) 1px, transparent 2px);
-  background-size: 12px 12px;
-}
 
+.hex.camp {
+  /* No terrain icon - camps have their own gradient identity */
+}
 .hex.camp::before {
   background:
     linear-gradient(145deg, #f3a75c 0%, var(--tile-color) 55%, #a94438 100%);
 }
 .hex.camp::after {
-  background-image:
-    repeating-linear-gradient(45deg, rgba(255,222,158,0.35) 0 1px, transparent 1px 10px),
-    repeating-linear-gradient(-45deg, rgba(109,42,37,0.28) 0 1px, transparent 1px 10px);
+  background-image: none;
 }
 
+.hex.mountain {
+  /* No terrain icon - mountains have their own gradient identity */
+}
 .hex.mountain::before {
   background:
     linear-gradient(135deg, transparent 44%, rgba(238,235,216,0.55) 45% 49%, transparent 50%),
     linear-gradient(145deg, #b8b8aa 0%, var(--tile-color) 55%, #414b48 100%);
 }
 .hex.mountain::after {
-  background-image:
-    radial-gradient(circle, rgba(28,34,32,0.3) 1px, transparent 2px);
-  background-size: 12px 12px;
+  background-image: none;
+}
+
+.hex.power-2::after {
+  background-image: var(--terrain-icon), var(--terrain-icon);
+  background-size: auto 11px, auto 11px;
+  background-position: calc(50% - 8px) 50%, calc(50% + 8px) 50%;
+}
+.hex.power-3::after {
+  background-image: var(--terrain-icon), var(--terrain-icon), var(--terrain-icon);
+  background-size: auto 9px, auto 9px, auto 9px;
+  background-position: calc(50% - 10px) 50%, center, calc(50% + 10px) 50%;
+}
+.hex.power-4::after {
+  background-image: var(--terrain-icon), var(--terrain-icon), var(--terrain-icon), var(--terrain-icon);
+  background-size: auto 7px, auto 7px, auto 7px, auto 7px;
+  background-position:
+    calc(50% - 12px) 50%,
+    calc(50% - 4px) 50%,
+    calc(50% + 4px) 50%,
+    calc(50% + 12px) 50%;
 }
 
 /* Power-based darkening of the inner fill (denser terrain = darker) */
-.hex.power-2::before { filter: brightness(0.7); }
-.hex.power-3::before { filter: brightness(0.5); }
-.hex.power-4::before { filter: brightness(0.35); }
+.hex.power-2::before { filter: brightness(0.8); }
+.hex.power-3::before { filter: brightness(0.6); }
+.hex.power-4::before { filter: brightness(0.4); }
 
 .hex.dorado {
   --tile-border: #8d712d;
@@ -540,6 +544,15 @@ h1 {
 }
 .hex.dorado .symbol { font-size: 1.8rem; }
 .hex.route-hex { filter: brightness(1.08); }
+.hex.reachable-path::before {
+  box-shadow: inset 0 0 0 2px rgba(255,255,255,0.55);
+}
+.hex.reachable {
+  z-index: 4;
+}
+.hex.reachable::before {
+  box-shadow: inset 0 0 0 3px rgba(255,241,150,0.95), inset 0 0 10px rgba(255,241,150,0.35);
+}
 
 .hex .pieces {
   position: absolute;
