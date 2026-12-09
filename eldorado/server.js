@@ -1188,7 +1188,7 @@ function serveStatic(res, file) {
       return;
     }
     const ext = path.extname(file);
-    const ct = { '.html': 'text/html', '.css': 'text/css', '.js': 'application/javascript', '.md': 'text/markdown', '.png': 'image/png' }[ext] || 'text/plain';
+    const ct = { '.html': 'text/html', '.css': 'text/css', '.js': 'application/javascript', '.md': 'text/markdown', '.png': 'image/png', '.jpg': 'image/jpeg' }[ext] || 'text/plain';
     res.writeHead(200, { 'Content-Type': ct });
     res.end(data);
   });
@@ -1213,6 +1213,7 @@ const server = http.createServer((req, res) => {
     '/eldorado/game.js': 'eldorado/game.js',
     '/eldorado/DESIGN.md': 'eldorado/DESIGN.md',
     '/eldorado/artwork/card-back.png': 'eldorado/artwork/card-back.png',
+    '/eldorado/artwork/jungle-bg.jpg': 'eldorado/artwork/jungle-bg.jpg',
     '/eldorado/artwork/terrains/coin.png': 'eldorado/artwork/terrains/coin.png',
     '/eldorado/artwork/terrains/machete.png': 'eldorado/artwork/terrains/machete.png',
     '/eldorado/artwork/terrains/paddle.png': 'eldorado/artwork/terrains/paddle.png',
