@@ -23,6 +23,7 @@ const TERRAIN_INFO = {
 };
 
 const SYMBOL_CHAR = { machete: '🌿', paddle: '🌊', coin: '🪙', wild: '⚪' };
+const MOVEMENT_STEP_DURATION_MS = 480;
 
 const CARD_ARTWORK = {
   sailor: 'sailor',
@@ -89,6 +90,12 @@ let visualPlayerPositions = null;
 const movementAnimationQueue = [];
 let movementAnimationRunning = false;
 let movementStepTimer = null;
+
+function movementStepDuration() {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ? 0
+    : MOVEMENT_STEP_DURATION_MS;
+}
 
 /* ---------- elements ---------- */
 
@@ -407,7 +414,7 @@ function animateNextMovementStep() {
     visualPlayerPositions[movement.playerIndex] = nextPosition;
     renderMap();
     scrollToPlayer();
-    movementStepTimer = setTimeout(animateNextMovementStep, 110);
+    movementStepTimer = setTimeout(animateNextMovementStep, movementStepDuration());
     return;
   }
 
@@ -418,7 +425,7 @@ function animateNextMovementStep() {
   movementStepTimer = setTimeout(() => {
     piece.classList.remove('piece-hop');
     animateNextMovementStep();
-  }, 110);
+  }, movementStepDuration());
 }
 
 function scrollToPlayer(playerIndex = movementAnimationQueue[0]?.playerIndex ?? state.currentIndex) {
@@ -641,8 +648,18 @@ function renderMap() {
         const piece = document.createElement('div');
         piece.className = 'piece';
         piece.dataset.playerIndex = playerIndex;
-        piece.style.backgroundColor = pl.color;
+        piece.style.setProperty('--player-color', pl.color);
         piece.title = `${pl.name}${pl.isAI ? ' (AI)' : ''}`;
+        piece.setAttribute('role', 'img');
+        piece.setAttribute('aria-label', piece.title);
+        piece.innerHTML = `
+          <span class="piece-base"></span>
+          <span class="piece-backpack"></span>
+          <span class="piece-body"></span>
+          <span class="piece-head"></span>
+          <span class="piece-hat-top"></span>
+          <span class="piece-hat-brim"></span>
+        `;
         pieces.appendChild(piece);
       }
     });
