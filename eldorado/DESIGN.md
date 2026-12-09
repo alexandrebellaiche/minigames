@@ -25,6 +25,7 @@
 - Thin client: renders the state it receives from the server; user clicks are sent as intent messages (`play_card`, `buy_card`, `toggle_buy`, `enter_special`, `remove_cards`, `free_pick`, and `end_turn` with the indexes of cards to discard).
 - Connection screens handle name entry, mode selection (AI / 2-player), map selection, and room join.
 - The draw deck uses `artwork/card-back.png`; the draw, discard, and removed-from-play piles match the hand-card height.
+- The game uses a tabletop layout: the board gets the main viewport, the hand and piles stay in a bottom tray, and the market opens in a dismissible drawer.
 - The server checks that the requesting player owns the active turn before it accepts card play, purchase selection, buying, special-space entry, card removal, or turn-end intents.
 
 ### Maps

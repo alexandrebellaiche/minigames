@@ -75,6 +75,7 @@ let selectedMovementSymbol = null;
 let pendingMovementDestination = null;
 let pendingSpecialDestination = null;
 let paymentMode = false;
+let marketDrawerOpen = false;
 let removalContext = '';
 let paymentContext = '';
 let cardPreviewAction = null;
@@ -125,6 +126,10 @@ const el = {
   phaseStepBuy: document.getElementById('phase-step-buy'),
   phaseHint: document.getElementById('phase-hint'),
   btnPhaseNext: document.getElementById('btn-phase-next'),
+  btnMarketToggle: document.getElementById('btn-market-toggle'),
+  btnMarketClose: document.getElementById('btn-market-close'),
+  marketBackdrop: document.getElementById('market-backdrop'),
+  marketDrawer: document.getElementById('market-drawer'),
   map: document.getElementById('map'),
   hand: document.getElementById('hand'),
   cardControls: document.getElementById('card-controls'),
@@ -162,6 +167,7 @@ function connect() {
           myId = msg.playerId;
           myColor = msg.color;
           state = msg.state;
+          marketDrawerOpen = false;
           endTurnDiscardIndexes.clear();
           endTurnSelectionActive = false;
           endTurnSubmissionPending = false;
@@ -175,13 +181,22 @@ function connect() {
           state = msg.state;
           myId = msg.you !== undefined ? msg.you : myId;
           if (!previousState || previousState.roomId !== state.roomId) {
+            marketDrawerOpen = false;
             endTurnDiscardIndexes.clear();
             endTurnSelectionActive = false;
             endTurnSubmissionPending = false;
             clearMovementSelection();
             resetVisualPositions(state);
           } else {
-            if (previousState.currentIndex !== state.currentIndex || previousState.phase !== state.phase) {
+            const turnChanged = previousState.currentIndex !== state.currentIndex;
+            const phaseChanged = previousState.phase !== state.phase;
+            const enteredBuyPhase = state.currentIndex === myId && state.phase === 'buy' &&
+              (turnChanged || phaseChanged);
+            const enteredFreePick = state.freePick === myId && previousState.freePick !== myId;
+            const leftBuyPhase = previousState.currentIndex === myId && previousState.phase === 'buy' &&
+              (turnChanged || phaseChanged);
+            const leftFreePick = previousState.freePick === myId && state.freePick !== myId;
+            if (turnChanged || phaseChanged) {
               endTurnDiscardIndexes.clear();
               endTurnSelectionActive = false;
               endTurnSubmissionPending = false;
@@ -189,6 +204,8 @@ function connect() {
               paymentMode = false;
               selectedCardIndexes.clear();
             }
+            if (enteredBuyPhase || enteredFreePick) marketDrawerOpen = true;
+            else if (leftBuyPhase || leftFreePick || state.gameOver) marketDrawerOpen = false;
             queuePlayerMovement(previousState, state);
           }
           if (pendingPlayedCard) {
@@ -256,6 +273,8 @@ function populateMaps(mapKeys) {
 /* ---------- screens ---------- */
 
 function showScreen(name) {
+  document.body.classList.toggle('game-session-active', name === 'game');
+  if (name !== 'game') marketDrawerOpen = false;
   ['connect', 'waiting', 'game'].forEach((n) => {
     const screen = document.getElementById(`screen-${n}`);
     screen.classList.toggle('active', n === name);
@@ -300,6 +319,7 @@ function render() {
   renderDiscardPile();
   renderRemovedPile();
   renderMarket();
+  renderMarketDrawer();
   renderCardControls();
   renderMessage();
   renderEndTurn();
@@ -876,6 +896,23 @@ function renderMarket() {
   });
 }
 
+function renderMarketDrawer() {
+  const isOpen = marketDrawerOpen;
+  el.marketDrawer.classList.toggle('open', isOpen);
+  el.marketDrawer.setAttribute('aria-hidden', String(!isOpen));
+  el.marketDrawer.inert = !isOpen;
+  el.marketBackdrop.classList.toggle('hidden', !isOpen);
+  el.marketBackdrop.setAttribute('aria-hidden', String(!isOpen));
+  el.btnMarketToggle.setAttribute('aria-expanded', String(isOpen));
+  el.btnMarketToggle.textContent = isOpen ? 'Close Market' : 'Market';
+}
+
+function setMarketDrawerOpen(isOpen, restoreFocus = false) {
+  marketDrawerOpen = isOpen;
+  renderMarketDrawer();
+  if (!isOpen && restoreFocus) el.btnMarketToggle.focus();
+}
+
 function renderCardControls() {
   if (!state) return;
   const pending = state.pendingRemoval?.playerIndex === myId ? state.pendingRemoval : null;
@@ -1437,6 +1474,12 @@ function init() {
     send({ type: 'set_phase', phase: 'buy' });
   });
 
+  el.btnMarketToggle.addEventListener('click', () => {
+    setMarketDrawerOpen(!marketDrawerOpen);
+  });
+  el.btnMarketClose.addEventListener('click', () => setMarketDrawerOpen(false, true));
+  el.marketBackdrop.addEventListener('click', () => setMarketDrawerOpen(false, true));
+
   el.btnPhaseNext.addEventListener('click', () => {
     const nextPhase = state?.phase === 'buy' ? 'movement' : 'buy';
     selectedCardIndexes.clear();
@@ -1471,7 +1514,9 @@ function init() {
     if (action) action();
   });
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && !el.overlayCardPreview.classList.contains('hidden')) closeCardPreview();
+    if (event.key !== 'Escape') return;
+    if (!el.overlayCardPreview.classList.contains('hidden')) closeCardPreview();
+    else if (marketDrawerOpen) setMarketDrawerOpen(false, true);
   });
 
   document.getElementById('btn-go-menu').addEventListener('click', () => {

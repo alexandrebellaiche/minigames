@@ -10,7 +10,7 @@ A collection of browser-based minigames.
 | [Darkroom](darkroom/) | Lights-out grid puzzle |
 | [El Dorado](eldorado/) | Deck-building race through the jungle to the golden city |
 
-El Dorado uses adjacent hex movement, with legal destinations highlighted in gold and refreshed after each move. At turn end, players choose individually which unused cards to keep or discard, then draw back to four. Hand, draw, discard, and removed-from-play piles are shown at card size, and the draw deck uses the supplied card-back artwork.
+El Dorado uses adjacent hex movement, with legal destinations highlighted in gold and refreshed after each move. Its tabletop layout keeps the board central and the hand and card piles in a bottom tray; the market and Reserve open in a drawer. At turn end, players choose individually which unused cards to keep or discard, then draw back to four. The draw deck uses the supplied card-back artwork.
 
 Useful El Dorado resources: [rules PDF](https://bghub.org/r/thequestforeldorado.pdf) and [official setup sheet](https://teseraru.com/images/items/1183371/Quest_for_El_Dorado_Official_Setup_Sheet.pdf).
 
