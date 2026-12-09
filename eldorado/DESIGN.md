@@ -28,7 +28,7 @@
 - The game uses a tabletop layout: the board gets the main viewport, the hand and piles stay in a bottom tray, and the market opens in a dismissible drawer.
 - Color-coded explorer pawns identify players; movement animates one adjacent hex at a time with a slower hop, respecting reduced-motion preferences.
 - The board opens at a closer scale around the starting entrance, showing about 15 route spaces ahead on desktop while retaining compact hexes on small screens.
-- Illustrated cards keep their existing artwork, framed by a jungle-green rim with parchment stat panels and a gold symbol medallion.
+- Illustrated cards keep their existing artwork, with symbol-based frame colors (green machete, blue paddle, yellow coin, white wild, purple action), parchment stat panels, and a gold symbol medallion.
 - The server checks that the requesting player owns the active turn before it accepts card play, purchase selection, buying, special-space entry, card removal, or turn-end intents.
 
 ### Maps
