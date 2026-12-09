@@ -17,6 +17,7 @@
 - **Server-authoritative** Node.js + WebSocket game server (`server.js`).
 - The same HTTP process serves the minigame hub, each game's static files, and the WebSocket endpoint. The El Dorado client connects to that same host and port.
 - Start the server from the repository root with `make serve`, or open El Dorado directly with `make serve-eldorado`. Install the server dependency first with `cd eldorado && npm install`.
+- For same-network multiplayer, share the host machine's LAN address and room code; see [LAN_PLAY.md](LAN_PLAY.md) for setup, firewall, and troubleshooting steps.
 - Two players join the same room; the server validates every move and broadcasts full state to both clients. No game logic lives in the browser (prevents desync/cheating).
 - Solo mode plays against a simple server-side AI that takes its turns automatically.
 
@@ -29,7 +30,7 @@
 ### Maps
 - Seven preset boards: **Home Stretch** (default, inspired by the 1-star setup), **Winding Paths** (inspired by the 2-star setup), **Over the River and Through the Woods** (beginner), **Short and Sweet** (standard), **Take Out the Trash** (advanced), **The Isthmus** (expert), and **The River Delta** (expert).
 - Each preset places its start on the outer edge of the first 37-space hex tile and renders that space as a marked entrance. Axial tile placements and a three-space finish tile define the playable board; movement uses adjacent hexes and may go sideways or backward.
-- Every reachable destination is highlighted with a gentle scale-breathe animation that does not alter its color. Each board ends at the gate to El Dorado and is chosen when the room is created.
+- Every legal destination is highlighted with a bright gold outline and pulsing glow. The destination count and highlights refresh after movement completes. Each board ends at the gate to El Dorado and is chosen when the room is created.
 
 ### Useful resources
 - Rules: [The Quest for El Dorado rulebook (PDF)](https://bghub.org/r/thequestforeldorado.pdf)

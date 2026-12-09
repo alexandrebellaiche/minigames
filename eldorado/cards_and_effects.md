@@ -89,6 +89,10 @@ There are 18 marketplace card types, with 3 copies of each.
 6. For buying, cards with a coin symbol contribute their printed coin value; cards without one contribute half a coin each. You may combine cards to afford one purchase. The purchased card goes to your discard pile and cannot be used that turn.
 7. At the end of the turn, discard played cards that remain in play, then decide separately for each card still in your hand whether to keep or discard it. Draw until you have 4 cards.
 
+## Play with another device
+
+For host and join instructions over the same Wi-Fi or wired network, see the [El Dorado LAN play guide](LAN_PLAY.md).
+
 ## Sources
 
 - Rules and setup references: [rulebook (PDF)](https://bghub.org/r/thequestforeldorado.pdf) · [official setup sheet (PDF)](https://teseraru.com/images/items/1183371/Quest_for_El_Dorado_Official_Setup_Sheet.pdf)

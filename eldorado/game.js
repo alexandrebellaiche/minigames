@@ -369,6 +369,7 @@ function animateNextMovementStep() {
     movementAnimationRunning = false;
     movementStepTimer = null;
     renderMap();
+    renderPhaseBar();
     scrollToPlayer();
     return;
   }
@@ -429,6 +430,19 @@ function renderPhaseBar() {
   const unresolvedEffect = state.pendingRemoval || state.freePick !== null;
   const myTurn = state.currentIndex === myId && !state.gameOver && !me?.isAI;
   const isBuy = state.phase === 'buy';
+  const legalDestinations = new Set();
+  if (paymentMode && pendingSpecialDestination !== null) {
+    legalDestinations.add(pendingSpecialDestination);
+  } else {
+    (state.movementOptions || []).forEach((option) => {
+      if (selectedMovementCardIndex !== null && option.cardIndex !== selectedMovementCardIndex) return;
+      if (selectedMovementSymbol !== null && option.symbol !== selectedMovementSymbol) return;
+      legalDestinations.add(option.destination);
+    });
+    (state.specialDestinations || []).forEach(destination => legalDestinations.add(destination));
+  }
+  const legalDestinationCount = legalDestinations.size;
+  const legalDestinationText = `${legalDestinationCount} legal hex${legalDestinationCount === 1 ? '' : 'es'} highlighted`;
 
   el.phaseBar.classList.toggle('not-my-turn', !myTurn);
   el.phaseStepMove.classList.toggle('active', !isBuy);
@@ -447,14 +461,19 @@ function renderPhaseBar() {
   } else if (state.pendingRemoval?.playerIndex === myId) {
     el.phaseHint.textContent = `Select up to ${state.pendingRemoval.max} card(s) to remove from your hand.`;
     el.btnPhaseNext.classList.add('hidden');
+  } else if (movementAnimationRunning || movementAnimationQueue.length > 0) {
+    el.phaseHint.textContent = 'Moving to your destination…';
+    el.btnPhaseNext.classList.add('hidden');
   } else if (!isBuy) {
     const selectedCard = state.hands?.[myId]?.[selectedMovementCardIndex];
     const wildCard = state.hands?.[myId]?.[selectedWildCardIndex];
     el.phaseHint.textContent = wildCard
       ? `Choose a terrain for ${wildCard.name}, then click a glowing hex.`
-      : selectedCard
-        ? `Click a glowing hex to move with ${selectedCard.name}.`
-        : 'Click a glowing hex to choose a destination, or select a card first.';
+      : paymentMode
+        ? 'Select cards to pay for the highlighted space.'
+        : selectedCard
+          ? `${selectedCard.name} selected. ${legalDestinationText}. Click a destination.`
+          : `${legalDestinationText}. Click one to move, or select a card first.`;
     el.btnPhaseNext.textContent = 'Go to Buy Phase →';
     el.btnPhaseNext.className = 'btn-primary btn-sm';
     el.btnPhaseNext.disabled = unresolvedEffect || paymentMode || selectedWildCardIndex !== null;
@@ -1026,7 +1045,7 @@ function renderCardControls() {
     });
     el.cardControls.appendChild(cancelButton);
   } else if ((state.specialDestinations || []).length > 0 && state.phase === 'movement') {
-    el.cardControls.textContent = 'Click a breathing rubble or Base Camp hex to pay its card cost.';
+    el.cardControls.textContent = 'Click a glowing rubble or Base Camp hex to pay its card cost.';
   } else {
     el.cardControls.classList.add('hidden');
     el.cardControls.innerHTML = '';
