@@ -1210,6 +1210,7 @@ const server = http.createServer((req, res) => {
     '/eldorado/': 'eldorado/index.html',
     '/eldorado/index.html': 'eldorado/index.html',
     '/eldorado/style.css': 'eldorado/style.css',
+    '/eldorado/config.js': 'eldorado/config.js',
     '/eldorado/game.js': 'eldorado/game.js',
     '/eldorado/DESIGN.md': 'eldorado/DESIGN.md',
     '/eldorado/artwork/card-back.png': 'eldorado/artwork/card-back.png',

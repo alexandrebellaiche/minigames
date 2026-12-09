@@ -23,7 +23,79 @@ const TERRAIN_INFO = {
 };
 
 const SYMBOL_CHAR = { machete: '🌿', paddle: '🌊', coin: '🪙', wild: '⚪' };
-const MOVEMENT_STEP_DURATION_MS = 850;
+const CONFIG_STORAGE_KEY = 'eldorado.display-settings.v1';
+const CONFIG_RANGES = Object.freeze({
+  movementStepDurationMs: { min: 0, max: 5000 },
+  movementHopLiftPercent: { min: 0, max: 80 },
+  desktopHexWidth: { min: 48, max: 140 },
+});
+const configDefaults = window.ELDORADO_CONFIG;
+const configWarnings = [];
+if (!configDefaults || typeof configDefaults !== 'object') {
+  throw new Error('Missing ELDORADO_CONFIG. Load config.js before game.js.');
+}
+
+function validateConfigNumber(name, value) {
+  const range = CONFIG_RANGES[name];
+  if (!range || !Number.isInteger(value) || value < range.min || value > range.max) {
+    throw new RangeError(`Display option ${name} must be a number from ${range?.min} to ${range?.max}.`);
+  }
+  return value;
+}
+
+function loadDisplayConfig() {
+  const loaded = {};
+  Object.keys(CONFIG_RANGES).forEach((name) => {
+    loaded[name] = validateConfigNumber(name, configDefaults[name]);
+  });
+
+  let serialized;
+  try {
+    serialized = window.localStorage.getItem(CONFIG_STORAGE_KEY);
+  } catch (error) {
+    console.error('Could not read saved display options; config.js defaults are active.', error);
+    configWarnings.push('Saved display options could not be read; defaults are active.');
+    return loaded;
+  }
+  if (!serialized) return loaded;
+
+  let saved;
+  try {
+    saved = JSON.parse(serialized);
+  } catch (error) {
+    console.error('Saved display options are not valid JSON; config.js defaults are active.', error);
+    configWarnings.push('Saved display options were invalid; defaults are active.');
+    return loaded;
+  }
+  if (!saved || typeof saved !== 'object' || Array.isArray(saved)) {
+    const error = new TypeError('Expected saved display options to be an object.');
+    console.error('Saved display options are invalid; config.js defaults are active.', error);
+    configWarnings.push('Saved display options were invalid; defaults are active.');
+    return loaded;
+  }
+
+  Object.keys(CONFIG_RANGES).forEach((name) => {
+    if (!Object.prototype.hasOwnProperty.call(saved, name)) return;
+    try {
+      loaded[name] = validateConfigNumber(name, saved[name]);
+    } catch (error) {
+      console.error(`Ignoring invalid saved display option: ${name}.`, error);
+      configWarnings.push(`Invalid saved ${name}; using its default.`);
+    }
+  });
+  return loaded;
+}
+
+const config = loadDisplayConfig();
+
+function applyDisplayConfig() {
+  document.documentElement.style.setProperty('--movement-step-duration', `${config.movementStepDurationMs}ms`);
+  document.documentElement.style.setProperty('--movement-hop-lift', `-${config.movementHopLiftPercent}%`);
+  document.documentElement.style.setProperty('--desktop-map-hex-width', `${config.desktopHexWidth}px`);
+  document.documentElement.style.setProperty('--desktop-map-hex-height', `${Math.round(config.desktopHexWidth * 1.15)}px`);
+}
+
+applyDisplayConfig();
 
 const CARD_ARTWORK = {
   sailor: 'sailor',
@@ -94,7 +166,7 @@ let movementStepTimer = null;
 function movementStepDuration() {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches
     ? 0
-    : MOVEMENT_STEP_DURATION_MS;
+    : config.movementStepDurationMs;
 }
 
 /* ---------- elements ---------- */
@@ -119,6 +191,13 @@ const el = {
   inputRoom: document.getElementById('input-room'),
   btnCreate: document.getElementById('btn-create'),
   btnJoin: document.getElementById('btn-join'),
+  displaySettingsStatus: document.getElementById('display-settings-status'),
+  movementDurationInput: document.getElementById('setting-movement-duration'),
+  movementDurationValue: document.getElementById('setting-movement-duration-value'),
+  hopLiftInput: document.getElementById('setting-hop-lift'),
+  hopLiftValue: document.getElementById('setting-hop-lift-value'),
+  desktopHexWidthInput: document.getElementById('setting-desktop-hex-width'),
+  desktopHexWidthValue: document.getElementById('setting-desktop-hex-width-value'),
   modeBtns: document.querySelectorAll('.mode-btn'),
   waitRoom: document.getElementById('wait-room'),
   waitPlayers: document.getElementById('wait-players'),
@@ -514,6 +593,39 @@ function renderPhaseBar() {
     el.btnPhaseNext.textContent = '← Back to Move';
     el.btnPhaseNext.className = 'btn-secondary btn-sm';
     el.btnPhaseNext.disabled = unresolvedEffect;
+  }
+}
+
+function initializeDisplaySettings() {
+  const controls = [
+    { key: 'movementStepDurationMs', input: el.movementDurationInput, output: el.movementDurationValue, unit: 'ms' },
+    { key: 'movementHopLiftPercent', input: el.hopLiftInput, output: el.hopLiftValue, unit: '%' },
+    { key: 'desktopHexWidth', input: el.desktopHexWidthInput, output: el.desktopHexWidthValue, unit: 'px' },
+  ];
+
+  controls.forEach(({ key, input, output, unit }) => {
+    input.value = String(config[key]);
+    output.value = `${config[key]} ${unit}`;
+    input.addEventListener('input', () => {
+      config[key] = validateConfigNumber(key, Number(input.value));
+      output.value = `${config[key]} ${unit}`;
+      applyDisplayConfig();
+    });
+    input.addEventListener('change', saveDisplayConfig);
+  });
+
+  if (configWarnings.length > 0) {
+    el.displaySettingsStatus.textContent = configWarnings.join(' ');
+  }
+}
+
+function saveDisplayConfig() {
+  try {
+    window.localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(config));
+    el.displaySettingsStatus.textContent = 'Options saved in this browser.';
+  } catch (error) {
+    console.error('Could not save display options.', error);
+    el.displaySettingsStatus.textContent = 'Options apply now but could not be saved in this browser.';
   }
 }
 
@@ -1444,6 +1556,7 @@ window.addEventListener('error', (e) => {
 
 function init() {
   console.log('init() called');
+  initializeDisplaySettings();
   try {
     populateMaps(Object.keys(MAPS));
     console.log('populateMaps done, options:', el.inputMap?.options.length);

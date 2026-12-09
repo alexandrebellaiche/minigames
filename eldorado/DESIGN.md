@@ -28,6 +28,7 @@
 - The game uses a tabletop layout: the board gets the main viewport, turn controls sit directly above the hand, and the market opens in a dismissible drawer with reserve supply arranged six cards across in two rows.
 - The Midnight Canopy palette uses deep blue-green backgrounds, slate/teal surfaces, mint actions, and restrained gold while retaining distinct card-power colors.
 - Color-coded explorer pawns identify players; movement animates one adjacent hex at a time with an 850 ms hop, respecting reduced-motion preferences.
+- The collapsible Display options on the landing page controls movement step duration (0–5000 ms), hop lift (0–80%), and desktop hex width (48–140 px; height follows the current 1.15:1 ratio). Changes save per browser; `config.js` provides defaults, and mobile hex sizes remain responsive.
 - The board opens at a closer scale around the starting entrance, showing about 15 route spaces ahead on desktop while retaining compact hexes on small screens.
 - Illustrated cards keep their existing artwork, with symbol-based frame colors (green machete, blue paddle, yellow coin, white wild, purple action), slate stat panels, and a gold symbol medallion.
 - The server checks that the requesting player owns the active turn before it accepts card play, purchase selection, buying, special-space entry, card removal, or turn-end intents.

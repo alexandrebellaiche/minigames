@@ -14,6 +14,10 @@
   --accent-dim: #17695d;
   --control-border: #3d5d63;
   --control-bg: #25434a;
+  --desktop-map-hex-width: 80px;
+  --desktop-map-hex-height: 92px;
+  --movement-step-duration: 850ms;
+  --movement-hop-lift: -25%;
   --jungle:   #569f5f;
   --river:    #4085ba;
   --village:  #d7b33d;
@@ -139,6 +143,7 @@ h1 {
 
 .setting-row select {
   flex: 1;
+  min-width: 0;
   padding: 0.25rem 0.5rem;
   border-radius: 5px;
   border: 1px solid var(--control-border);
@@ -152,6 +157,65 @@ h1 {
 }
 .join-row input[type="text"] {
   flex: 1;
+}
+
+.display-settings {
+  width: 100%;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: rgba(7, 18, 23, 0.2);
+}
+
+.display-settings summary {
+  color: var(--accent);
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.display-settings[open] summary {
+  margin-bottom: 0.4rem;
+}
+
+.display-settings-note,
+.display-settings-status {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.display-settings-note {
+  margin-bottom: 0.35rem;
+}
+
+.display-setting {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.15rem;
+  padding: 0.25rem 0;
+}
+
+.display-setting label {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  color: var(--text);
+  font-size: 0.78rem;
+}
+
+.display-setting output {
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+
+.display-setting input {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.display-settings-status {
+  min-height: 1em;
+  margin-top: 0.25rem;
 }
 
 .mode-toggle {
@@ -359,8 +423,8 @@ h1 {
 
 /* Map / route */
 .map {
-  --hex-width: 80px;
-  --hex-height: 92px;
+  --hex-width: var(--desktop-map-hex-width);
+  --hex-height: var(--desktop-map-hex-height);
   width: 100%;
   max-height: 340px;
   overflow-x: auto;
@@ -668,10 +732,10 @@ h1 {
   background: #d6ad64;
 }
 .piece-hop {
-  animation: piece-hop 850ms ease-out;
+  animation: piece-hop var(--movement-step-duration) ease-out;
 }
 @keyframes piece-hop {
-  50% { transform: translateY(-25%) scale(1.12); }
+  50% { transform: translateY(var(--movement-hop-lift)) scale(1.12); }
 }
 
 @media (max-width: 700px) {

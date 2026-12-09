@@ -39,6 +39,23 @@
           <input type="text" id="input-room" placeholder="Room ID" maxlength="8">
           <button id="btn-join" class="btn-secondary btn-sm">Join</button>
         </div>
+        <details id="display-settings" class="display-settings">
+          <summary>Display options</summary>
+          <p class="display-settings-note">Adjust these for this browser; changes save automatically.</p>
+          <div class="display-setting">
+            <label for="setting-movement-duration">Movement per hex <output id="setting-movement-duration-value" for="setting-movement-duration">850 ms</output></label>
+            <input id="setting-movement-duration" type="range" min="0" max="5000" step="1">
+          </div>
+          <div class="display-setting">
+            <label for="setting-hop-lift">Hop height <output id="setting-hop-lift-value" for="setting-hop-lift">25%</output></label>
+            <input id="setting-hop-lift" type="range" min="0" max="80" step="1">
+          </div>
+          <div class="display-setting">
+            <label for="setting-desktop-hex-width">Desktop hex width <output id="setting-desktop-hex-width-value" for="setting-desktop-hex-width">80 px</output></label>
+            <input id="setting-desktop-hex-width" type="range" min="48" max="140" step="1">
+          </div>
+          <div id="display-settings-status" class="display-settings-status" role="status" aria-live="polite">Options are saved in this browser.</div>
+        </details>
       </div>
       <div id="msg-connect" class="message"></div>
     </div>
@@ -128,6 +145,7 @@
     </div>
   </div>
 
+  <script src="config.js"></script>
   <script src="game.js"></script>
 </body>
 </html>
