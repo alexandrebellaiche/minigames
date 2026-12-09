@@ -5,26 +5,26 @@
 }
 
 :root {
-  --bg:       #f3ecdf;
-  --surface:  #eae1d0;
-  --panel:    #e2d8c6;
-  --text:     #4a4035;
-  --muted:    #8c847a;
-  --accent:   #b5651d;
-  --accent-dim: #8d4d16;
-  --control-border: #c7bfb3;
-  --control-bg: #e8e4dc;
+  --bg:       #10242a;
+  --surface:  #1b343b;
+  --panel:    #203b42;
+  --text:     #e7f1ef;
+  --muted:    #a0b7b8;
+  --accent:   #4cd6af;
+  --accent-dim: #17695d;
+  --control-border: #3d5d63;
+  --control-bg: #25434a;
   --jungle:   #569f5f;
   --river:    #4085ba;
   --village:  #d7b33d;
   --rubble:   #7f7970;
   --camp:     #b5484a;
   --mountain: #615f5f;
-  --gold:     #c9a227;
-  --card-machete: #cfe6cf;
-  --card-paddle:  #cfe0e9;
-  --card-coin:    #efe3c9;
-  --card-action:  #e7dce9;
+  --gold:     #f2c14e;
+  --card-machete: #234434;
+  --card-paddle:  #203f56;
+  --card-coin:    #514521;
+  --card-action:  #3d3153;
   --card-w:       130px;
   --card-h:       202px;
   --card-radius:  11px;
@@ -34,7 +34,7 @@
 body {
   font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
   background:
-    radial-gradient(circle at center, #fff8ea 0%, #eaddc7 70%, #d4b989 100%);
+    radial-gradient(circle at center, #1d3d40 0%, #142d33 65%, #0c2027 100%);
   background-color: var(--bg);
   color: var(--text);
   min-height: 100vh;
@@ -58,7 +58,7 @@ body {
   position: absolute;
   top: 0;
   left: 0;
-  color: #555;
+  color: var(--text);
   text-decoration: none;
   font-size: 1.4rem;
   line-height: 1;
@@ -177,7 +177,7 @@ h1 {
 
 .mode-btn.active {
   background: var(--accent);
-  color: #2b1a00;
+  color: var(--bg);
 }
 
 #btn-create {
@@ -185,7 +185,7 @@ h1 {
   border: none;
   border-radius: 6px;
   background: var(--accent);
-  color: #2b1a00;
+  color: var(--bg);
   font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
@@ -245,7 +245,7 @@ h1 {
 .hud {
   width: 100%;
   background: var(--surface);
-  border: 1px solid #2d5a3a;
+  border: 1px solid var(--control-border);
   border-radius: 10px;
   padding: 0.6rem 1rem;
   display: flex;
@@ -312,8 +312,8 @@ h1 {
 .phase-step.active {
   background: var(--accent);
   border-color: var(--accent);
-  color: #2b1a00;
-  box-shadow: 0 0 10px rgba(229, 124, 87, 0.35);
+  color: var(--bg);
+  box-shadow: 0 0 10px rgba(76, 214, 175, 0.28);
 }
 
 .phase-step:disabled:not(.active) {
@@ -340,6 +340,23 @@ h1 {
   margin-left: auto;
 }
 
+.turn-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  width: 100%;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid var(--control-border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.turn-controls.not-my-turn {
+  opacity: 0.72;
+}
+
 /* Map / route */
 .map {
   --hex-width: 80px;
@@ -350,9 +367,9 @@ h1 {
   overflow-y: auto;
   padding: 0.75rem 0;
   scrollbar-width: thin;
-  border: 1px solid #a48e62;
+  border: 1px solid var(--control-border);
   border-radius: 10px;
-  box-shadow: inset 0 0 24px rgba(83, 62, 32, 0.12);
+  box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.25);
   background-color: #f3ecdf;
   background-image: url("artwork/jungle-bg.jpg");
   background-size: cover;
@@ -651,7 +668,7 @@ h1 {
   background: #d6ad64;
 }
 .piece-hop {
-  animation: piece-hop 480ms ease-out;
+  animation: piece-hop 850ms ease-out;
 }
 @keyframes piece-hop {
   50% { transform: translateY(-25%) scale(1.12); }
@@ -715,7 +732,7 @@ h1 {
   position: absolute;
   inset: 0 0 auto;
   height: var(--card-h);
-  border: 3px solid #5c536a;
+  border: 3px solid var(--control-border);
   border-radius: 8px;
   background: url("artwork/card-back.png") center / cover;
   box-shadow: 0 3px 8px rgba(0,0,0,0.15);
@@ -764,21 +781,21 @@ h1 {
 .removed-pile-empty {
   position: absolute;
   inset: 0;
-  border: 3px dashed #5c536a;
+  border: 3px dashed #617d82;
   border-radius: 8px;
-  background: repeating-linear-gradient(180deg, #e0d8ce 0 2px, #d8cfc5 2px 4px);
+  background: repeating-linear-gradient(180deg, #203b42 0 2px, #1a333a 2px 4px);
   box-shadow: 0 3px 8px rgba(0,0,0,0.4);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #5c536a;
+  color: #b6ccca;
   font-size: 0.5rem;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
 .removed-pile-empty {
-  border-color: #8d4d16;
+  border-color: var(--gold);
 }
 
 .discard-card.card,
@@ -787,9 +804,9 @@ h1 {
   width: var(--card-w);
   height: var(--card-h);
   border-radius: var(--card-radius);
-  border: 3px solid #a08f72;
+  border: 3px solid #617d82;
   box-shadow: 0 3px 8px rgba(0,0,0,0.3), 0 0 0 1px rgba(255,255,255,0.6);
-  background: linear-gradient(180deg, #e0d8ce 0%, #d8cfc5 100%);
+  background: linear-gradient(180deg, #203b42 0%, #1a333a 100%);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -891,7 +908,7 @@ h1 {
   height: var(--card-h);
   flex: 0 0 auto;
   border-radius: var(--card-radius);
-  border: 3px solid #8a7a5f;
+  border: 3px solid var(--control-border);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -900,18 +917,18 @@ h1 {
   cursor: pointer;
   user-select: none;
   transition: transform 0.1s, border-color 0.15s, box-shadow 0.15s;
-  background: linear-gradient(180deg, #f5f2ea 0%, #e8e4dc 100%);
+  background: linear-gradient(180deg, #25434a 0%, #1b343b 100%);
   box-shadow: inset 0 1px 0 rgba(0,0,0,0.08), 0 4px 10px rgba(0,0,0,0.18), 0 0 0 1px rgba(255,255,255,0.7);
 }
 
 .card:hover { filter: brightness(1.05); transform: translateY(-2px); }
 .card:active { transform: scale(0.97); }
 
-.card.symbol-machete, .market-card.symbol-machete { background: var(--card-machete); color: #26352a; }
-.card.symbol-paddle,  .market-card.symbol-paddle  { background: var(--card-paddle); color: #293443; }
-.card.symbol-coin,    .market-card.symbol-coin    { background: var(--card-coin); color: #3a3424; }
-.card.symbol-wild,    .market-card.symbol-wild    { background: #f8f5ec; color: #4a443a; }
-.card.symbol-action,  .market-card.symbol-action  { background: var(--card-action); color: #342d40; }
+.card.symbol-machete, .market-card.symbol-machete { background: var(--card-machete); color: #d7eddd; }
+.card.symbol-paddle,  .market-card.symbol-paddle  { background: var(--card-paddle); color: #d8edf8; }
+.card.symbol-coin,    .market-card.symbol-coin    { background: var(--card-coin); color: #fff0bd; }
+.card.symbol-wild,    .market-card.symbol-wild    { background: #e7eef0; color: #26383e; }
+.card.symbol-action,  .market-card.symbol-action  { background: var(--card-action); color: #eee5fa; }
 
 .card.symbol-machete, .market-card.symbol-machete,
 .card.symbol-paddle, .market-card.symbol-paddle,
@@ -925,7 +942,7 @@ h1 {
 .card.symbol-wild, .market-card.symbol-wild { border-color: #c9a227; box-shadow: inset 0 0 12px rgba(201,162,39,0.25), 0 0 0 1px rgba(255,255,255,0.7); }
 .card.symbol-action, .market-card.symbol-action { border-color: #7c4dff; box-shadow: inset 0 0 12px rgba(124,77,255,0.25), 0 0 0 1px rgba(255,255,255,0.7); }
 
-.removed-card.card { border-color: #b5651d; }
+.removed-card.card { border-color: var(--gold); }
 
 .card .symbol, .market-card .symbol { font-size: 2.3rem; line-height: 1; margin-bottom: 0.3rem; }
 .card .name, .market-card .name { font-size: 0.88rem; font-weight: 700; text-align: center; line-height: 1.15; margin-bottom: 0.4rem; }
@@ -958,7 +975,7 @@ h1 {
   padding: 0.1rem 0.32rem;
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.78);
-  border: 1px solid rgba(240, 154, 98, 0.45);
+  border: 1px solid rgba(242, 193, 78, 0.45);
   color: var(--gold);
   font-size: 0.62rem;
   font-weight: 700;
@@ -967,7 +984,7 @@ h1 {
 
 .coin-value-badge.active {
   background: var(--gold);
-  color: #2b1a00;
+  color: var(--bg);
   border-color: #fff;
 }
 
@@ -997,7 +1014,7 @@ h1 {
 
 @keyframes discardPulse {
   0%   { transform: scale(1); }
-  45%  { transform: scale(1.09); box-shadow: 0 0 14px rgba(240, 154, 98, 0.55); }
+  45%  { transform: scale(1.09); box-shadow: 0 0 14px rgba(242, 193, 78, 0.45); }
   100% { transform: scale(1); }
 }
 
@@ -1017,7 +1034,7 @@ h1 {
   inset: 7.5rem 0 calc(var(--tabletop-tray-height) + 1.1rem);
   border: 0;
   padding: 0;
-  background: rgba(36, 31, 24, 0.38);
+  background: rgba(7, 18, 23, 0.5);
   cursor: default;
 }
 
@@ -1035,7 +1052,7 @@ h1 {
   max-height: none;
   overflow: auto;
   padding: 0.8rem;
-  border: 1px solid #a48e62;
+  border: 1px solid var(--control-border);
   border-radius: 14px;
   background: var(--surface);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.38);
@@ -1080,7 +1097,7 @@ h1 {
   cursor: pointer;
 }
 
-.market-drawer-close:hover { background: #f3ecdf; }
+.market-drawer-close:hover { background: #31535a; }
 
 .market-drawer .reserve-row {
   display: grid;
@@ -1113,7 +1130,7 @@ h1 {
   height: var(--card-h);
   flex: 0 0 auto;
   border-radius: var(--card-radius);
-  border: 3px solid #8a7a5f;
+  border: 3px solid var(--control-border);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1122,18 +1139,18 @@ h1 {
   cursor: pointer;
   user-select: none;
   transition: transform 0.1s, border-color 0.15s, box-shadow 0.15s;
-  background: linear-gradient(180deg, #eef1ea 0%, #e0dcce 100%);
+  background: linear-gradient(180deg, #25434a 0%, #1b343b 100%);
   box-shadow: inset 0 1px 0 rgba(0,0,0,0.08), 0 4px 10px rgba(0,0,0,0.18), 0 0 0 1px rgba(255,255,255,0.7);
 }
 
 .market-card:hover { filter: brightness(1.08); transform: translateY(-2px); }
-.market-card.empty { cursor: default; background: #e8e4dc; border-style: dashed; opacity: 0.65; }
+.market-card.empty { cursor: default; background: #203b42; border-style: dashed; opacity: 0.65; }
 .market-card.empty:hover { filter: none; transform: none; }
 .market-card.unaffordable { opacity: 0.52; }
 .market-card.inactive-phase { opacity: 0.78; }
 .market-card.reserve-locked { opacity: 0.45; cursor: default; }
 .market-card.affordable, .market-card.free-pick-target {
-  box-shadow: 0 0 0 2px var(--gold), 0 4px 12px rgba(240, 154, 98, 0.35);
+  box-shadow: 0 0 0 2px var(--gold), 0 4px 12px rgba(76, 214, 175, 0.25);
 }
 .reserve-section {
   margin-top: 0.6rem;
@@ -1194,8 +1211,8 @@ h1 {
   padding: 0;
   border: 8px solid var(--art-frame);
   border-radius: var(--card-radius);
-  background: linear-gradient(145deg, #fff1ce, #d8c28f);
-  color: #423b2d;
+  background: linear-gradient(145deg, #203b42, #142d33);
+  color: var(--text);
 }
 
 .card.has-art.symbol-machete, .market-card.has-art.symbol-machete {
@@ -1223,7 +1240,7 @@ h1 {
   position: absolute;
   z-index: 1;
   inset: 1px;
-  border: 2px solid rgba(238, 226, 194, 0.95);
+  border: 2px solid rgba(231, 241, 239, 0.8);
   border-radius: 5px;
   box-shadow: inset 0 0 0 1px var(--art-frame-shade);
   pointer-events: none;
@@ -1247,8 +1264,8 @@ h1 {
   justify-content: flex-end;
   min-height: 28px;
   padding: 0.2rem 0.25rem 0.2rem 1.8rem;
-  border-top: 1px solid var(--art-frame-shade);
-  background: linear-gradient(180deg, rgba(250, 239, 209, 0.88), #ead9aa);
+  border-top: 1px solid rgba(76, 214, 175, 0.45);
+  background: linear-gradient(180deg, rgba(16, 36, 42, 0.88), #1b343b);
 }
 
 .card-symbol-badge {
@@ -1262,8 +1279,8 @@ h1 {
   height: 25px;
   border: 2px solid var(--art-frame);
   border-radius: 50%;
-  background: radial-gradient(circle at 30% 25%, #fff1be, #d29b35 72%, #80551c);
-  color: #473617;
+  background: radial-gradient(circle at 30% 25%, #fff3c8, #f2c14e 72%, #a87d20);
+  color: #173039;
   font-size: 0.8rem;
   line-height: 1;
   box-shadow: 0 1px 3px rgba(25, 34, 20, 0.65);
@@ -1289,7 +1306,7 @@ h1 {
 }
 
 .card.has-art .cost, .market-card.has-art .cost {
-  background: #a56d1b;
+  background: #8e6e1f;
 }
 
 .discard-card.card.has-art,
@@ -1297,7 +1314,7 @@ h1 {
   position: absolute;
 }
 
-.card.has-art .buyable, .market-card.has-art .buyable { color: #6d4b0d; }
+.card.has-art .buyable, .market-card.has-art .buyable { color: var(--gold); }
 
 .market-card .price {
   font-size: 0.65rem;
@@ -1320,7 +1337,7 @@ h1 {
   border: none;
   border-radius: 8px;
   background: var(--accent-dim);
-  color: #2b1a00;
+  color: var(--text);
   font-size: 0.75rem;
   font-weight: 600;
   cursor: pointer;
@@ -1333,7 +1350,7 @@ h1 {
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgba(12, 26, 14, 0.75);
+  background: rgba(7, 18, 23, 0.82);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1483,7 +1500,7 @@ h1 {
   position: absolute;
   inset: auto 0 0;
   height: 33.333%;
-  background: rgba(255,255,255,0.72);
+  background: rgba(16, 36, 42, 0.84);
   pointer-events: none;
 }
 
@@ -1491,7 +1508,7 @@ h1 {
   position: absolute;
   z-index: 1;
   width: 148px;
-  color: #1d2920;
+  color: var(--text);
   text-align: center;
   text-shadow: none;
   pointer-events: none;
@@ -1508,8 +1525,8 @@ h1 {
   height: 1.8rem;
   border: 0;
   border-radius: 50%;
-  background: rgba(255,255,255,0.92);
-  color: #1d2920;
+  background: var(--control-bg);
+  color: var(--text);
   font-size: 1.4rem;
   line-height: 1;
   cursor: pointer;
@@ -1523,7 +1540,7 @@ h1 {
   border: none;
   border-radius: 8px;
   background: var(--accent);
-  color: #2b1a00;
+  color: var(--bg);
   font-size: 1rem;
   font-weight: 600;
   cursor: pointer;
@@ -1536,9 +1553,9 @@ h1 {
 
 .btn-secondary {
   padding: 0.7rem 1.5rem;
-  border: 1px solid rgba(255,255,255,0.2);
+  border: 1px solid var(--control-border);
   border-radius: 8px;
-  background: transparent;
+  background: var(--control-bg);
   color: var(--text);
   font-size: 1rem;
   font-weight: 600;
@@ -1586,7 +1603,7 @@ body.game-session-active #screen-game.active {
   width: 100%;
   height: 100%;
   min-height: 0;
-  grid-template-rows: auto auto minmax(0, 1fr) auto auto var(--tabletop-tray-height);
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto auto var(--tabletop-tray-height);
   align-items: stretch;
   justify-items: stretch;
   gap: 0.5rem;
@@ -1611,8 +1628,10 @@ body.game-session-active #card-controls { grid-row: 4; }
 
 body.game-session-active #message { grid-row: 5; }
 
+body.game-session-active .turn-controls { grid-row: 6; }
+
 body.game-session-active .hand-row {
-  grid-row: 6;
+  grid-row: 7;
   position: relative;
   z-index: 70;
   height: var(--tabletop-tray-height);
@@ -1662,6 +1681,10 @@ body.game-session-active #message {
     flex: 1 1 100%;
     justify-content: flex-end;
     margin-left: 0;
+  }
+  body.game-session-active .turn-controls {
+    gap: 0.3rem;
+    padding: 0.3rem;
   }
   body.game-session-active .hand-row { gap: 0.3rem; padding: 0.25rem; }
   body.game-session-active .hand { gap: 0.3rem; }

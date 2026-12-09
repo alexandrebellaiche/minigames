@@ -23,7 +23,7 @@ const TERRAIN_INFO = {
 };
 
 const SYMBOL_CHAR = { machete: '🌿', paddle: '🌊', coin: '🪙', wild: '⚪' };
-const MOVEMENT_STEP_DURATION_MS = 480;
+const MOVEMENT_STEP_DURATION_MS = 850;
 
 const CARD_ARTWORK = {
   sailor: 'sailor',
@@ -129,6 +129,7 @@ const el = {
   phaseLabel: document.getElementById('phase-label'),
   coins: document.getElementById('coins'),
   phaseBar: document.getElementById('phase-bar'),
+  turnControls: document.getElementById('turn-controls'),
   phaseStepMove: document.getElementById('phase-step-move'),
   phaseStepBuy: document.getElementById('phase-step-buy'),
   phaseHint: document.getElementById('phase-hint'),
@@ -472,6 +473,7 @@ function renderPhaseBar() {
   const legalDestinationText = `${legalDestinationCount} legal hex${legalDestinationCount === 1 ? '' : 'es'} highlighted`;
 
   el.phaseBar.classList.toggle('not-my-turn', !myTurn);
+  el.turnControls.classList.toggle('not-my-turn', !myTurn);
   el.phaseStepMove.classList.toggle('active', !isBuy);
   el.phaseStepBuy.classList.toggle('active', isBuy);
 

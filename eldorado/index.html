@@ -62,21 +62,23 @@
         <div id="coins" class="coins">Coins: 0</div>
       </div>
       <div id="phase-bar" class="phase-bar">
+        <div id="phase-hint" class="phase-hint" aria-live="polite" aria-atomic="true">Play cards to move or trigger actions.</div>
+      </div>
+      <div id="map" class="map"></div>
+      <div id="card-controls" class="card-controls hidden" aria-live="polite"></div>
+      <div id="message" class="message"></div>
+      <div id="turn-controls" class="turn-controls">
         <div class="phase-stepper" role="tablist" aria-label="Turn phases">
           <button id="phase-step-move" class="phase-step active" type="button">1. Play &amp; Move</button>
           <span class="phase-arrow" aria-hidden="true">→</span>
           <button id="phase-step-buy" class="phase-step" type="button">2. Buy Card</button>
         </div>
-        <div id="phase-hint" class="phase-hint" aria-live="polite" aria-atomic="true">Play cards to move or trigger actions.</div>
         <div class="phase-actions">
           <button id="btn-market-toggle" class="btn-secondary btn-sm" type="button" aria-controls="market-drawer" aria-expanded="false">Market</button>
           <button id="btn-phase-next" class="btn-primary btn-sm" type="button">Go to Buy Phase →</button>
           <button id="btn-end-turn" class="btn-secondary btn-sm" type="button">End Turn</button>
         </div>
       </div>
-      <div id="map" class="map"></div>
-      <div id="card-controls" class="card-controls hidden" aria-live="polite"></div>
-      <div id="message" class="message"></div>
       <div class="hand-row">
         <div id="hand" class="hand"></div>
         <div id="discard-pile" class="discard-pile" aria-label="Discard pile"></div>
