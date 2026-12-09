@@ -342,8 +342,8 @@ h1 {
 
 /* Map / route */
 .map {
-  --hex-width: 45px;
-  --hex-height: 52px;
+  --hex-width: 80px;
+  --hex-height: 92px;
   width: 100%;
   max-height: 340px;
   overflow-x: auto;
@@ -573,9 +573,9 @@ h1 {
 
 .piece {
   position: relative;
-  flex: 0 0 20px;
-  width: 20px;
-  height: 28px;
+  flex: 0 0 30px;
+  width: 30px;
+  height: 42px;
   filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.55));
 }
 .piece-base,
@@ -654,7 +654,20 @@ h1 {
   animation: piece-hop 480ms ease-out;
 }
 @keyframes piece-hop {
-  50% { transform: translateY(-7px) scale(1.12); }
+  50% { transform: translateY(-25%) scale(1.12); }
+}
+
+@media (max-width: 700px) {
+  .map {
+    --hex-width: 45px;
+    --hex-height: 52px;
+  }
+
+  .piece {
+    flex-basis: 20px;
+    width: 20px;
+    height: 28px;
+  }
 }
 
 @media (max-width: 500px) {
@@ -1174,13 +1187,26 @@ h1 {
   position: relative;
   overflow: hidden;
   padding: 0;
-  border-width: 8px;
-  background: #272530;
-  color: #fff;
+  border: 8px solid #315b2d;
+  border-radius: var(--card-radius);
+  background: linear-gradient(145deg, #fff1ce, #d8c28f);
+  color: #2f351e;
+}
+
+.card.has-art::before, .market-card.has-art::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 1px;
+  border: 2px solid rgba(238, 226, 194, 0.95);
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px rgba(48, 85, 41, 0.75);
+  pointer-events: none;
 }
 
 .card-art {
   position: absolute;
+  z-index: 0;
   inset: 0;
   width: 100%;
   height: 100%;
@@ -1189,32 +1215,56 @@ h1 {
 
 .card-info {
   position: absolute;
-  inset: auto 0 0;
-  z-index: 1;
+  inset: auto 2px 2px;
+  z-index: 2;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 0;
-  padding: 0.2rem 0.1rem;
-  background: linear-gradient(180deg, transparent, rgba(60,50,40,0.75) 48%);
+  justify-content: flex-end;
+  min-height: 28px;
+  padding: 0.2rem 0.25rem 0.2rem 1.8rem;
+  border-top: 1px solid rgba(64, 83, 43, 0.65);
+  background: linear-gradient(180deg, rgba(250, 239, 209, 0.88), #ead9aa);
+}
+
+.card-symbol-badge {
+  position: absolute;
+  z-index: 3;
+  left: 3px;
+  bottom: 3px;
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  border: 2px solid #315b2d;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 25%, #fff1be, #d29b35 72%, #80551c);
+  color: #473617;
+  font-size: 0.8rem;
+  line-height: 1;
+  box-shadow: 0 1px 3px rgba(25, 34, 20, 0.65);
+  pointer-events: none;
 }
 
 .card.has-art .stats, .market-card.has-art .stats {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-end;
   gap: 0.2rem;
   font-size: 0.5rem;
 }
 
 .card.has-art .power, .card.has-art .cost,
 .market-card.has-art .power, .market-card.has-art .cost {
-  width: 15px;
-  height: 15px;
+  width: 17px;
+  height: 17px;
   border-radius: 4px;
-  background: rgba(0,0,0,0.65);
-  border: 1px solid rgba(255,255,255,0.35);
+  background: #315b2d;
+  border: 1px solid #fff0bf;
   color: #fff;
+}
+
+.card.has-art .cost, .market-card.has-art .cost {
+  background: #a56d1b;
 }
 
 .discard-card.card.has-art,
@@ -1222,7 +1272,7 @@ h1 {
   position: absolute;
 }
 
-.card.has-art .buyable, .market-card.has-art .buyable { color: var(--gold); }
+.card.has-art .buyable, .market-card.has-art .buyable { color: #6d4b0d; }
 
 .market-card .price {
   font-size: 0.65rem;
@@ -1395,6 +1445,13 @@ h1 {
 .card-preview-card.card:hover { filter: none; transform: none; }
 .card-preview-card .card-art { object-fit: contain; }
 .card-preview-card .card-info { display: none; }
+.card-preview-card .card-symbol-badge {
+  left: 6px;
+  bottom: 6px;
+  width: 38px;
+  height: 38px;
+  font-size: 1.2rem;
+}
 
 .card-preview-card::after {
   content: '';

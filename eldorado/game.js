@@ -823,6 +823,7 @@ function renderCardPile(elementId, cards, label, pileType) {
 
 function cardFaceMarkup(card, showCost) {
   const artwork = CARD_ARTWORK[card.id];
+  const symbol = card.symbol ? SYMBOL_CHAR[card.symbol] || '⚪' : '🪄';
   const stats = `
     <div class="stats">
       <div class="power">${card.power}</div>
@@ -838,6 +839,7 @@ function cardFaceMarkup(card, showCost) {
   }
   return `
     <img class="card-art" src="artwork/cards/${artwork}.png" alt="">
+    <div class="card-symbol-badge" aria-hidden="true">${symbol}</div>
     <div class="card-info">${stats}</div>
   `;
 }
