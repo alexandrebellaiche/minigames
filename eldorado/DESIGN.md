@@ -25,7 +25,7 @@
 - Thin client: renders the state it receives from the server; user clicks are sent as intent messages (`play_card`, `buy_card`, `toggle_buy`, `enter_special`, `remove_cards`, `free_pick`, and `end_turn` with the indexes of cards to discard).
 - Connection screens handle name entry, mode selection (AI / 2-player), map selection, and room join.
 - The draw deck uses `artwork/card-back.png`; the draw, discard, and removed-from-play piles match the hand-card height.
-- The game uses a tabletop layout: the board gets the main viewport, the hand and piles stay in a bottom tray, and the market opens in a dismissible drawer.
+- The game uses a tabletop layout: the board gets the main viewport, the hand and piles stay in a bottom tray, and the market opens in a dismissible drawer with reserve supply arranged six cards across in two rows.
 - Color-coded explorer pawns identify players; movement animates one adjacent hex at a time with a slower hop, respecting reduced-motion preferences.
 - The board opens at a closer scale around the starting entrance, showing about 15 route spaces ahead on desktop while retaining compact hexes on small screens.
 - Illustrated cards keep their existing artwork, with symbol-based frame colors (green machete, blue paddle, yellow coin, white wild, purple action), parchment stat panels, and a gold symbol medallion.

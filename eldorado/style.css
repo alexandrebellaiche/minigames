@@ -1083,7 +1083,10 @@ h1 {
 .market-drawer-close:hover { background: #f3ecdf; }
 
 .market-drawer .reserve-row {
-  flex-wrap: nowrap;
+  display: grid;
+  grid-template-columns: repeat(6, var(--card-w));
+  grid-auto-rows: var(--card-h);
+  gap: 0.5rem;
   overflow-x: auto;
   overflow-y: hidden;
 }
