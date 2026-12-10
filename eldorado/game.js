@@ -121,6 +121,12 @@ const CARD_ARTWORK = {
   native: 'native',
 };
 
+const CARD_ART_SETS = [
+  { id: 'v1', label: 'v1' },
+  { id: 'v2', label: 'v2' },
+];
+let selectedCardArtSet = 'v1';
+
 const CARD_RULES = {
   giantMachete: 'Move through jungle with strength 6. Remove this card from the game after using it.',
   propPlane: 'Choose jungle, river, or village and move with strength 4. Remove this card from the game after using it.',
@@ -188,6 +194,7 @@ const el = {
   msgConnect: document.getElementById('msg-connect'),
   inputName: document.getElementById('input-name'),
   inputMap: document.getElementById('input-map'),
+  inputCardSet: document.getElementById('input-card-set'),
   inputRoom: document.getElementById('input-room'),
   btnCreate: document.getElementById('btn-create'),
   btnJoin: document.getElementById('btn-join'),
@@ -355,6 +362,17 @@ function populateMaps(mapKeys) {
     el.inputMap.appendChild(o);
   });
   if (mapKeys.includes(selectedMap)) el.inputMap.value = selectedMap;
+}
+
+function populateCardArtSets() {
+  el.inputCardSet.innerHTML = '';
+  CARD_ART_SETS.forEach(({ id, label }) => {
+    const option = document.createElement('option');
+    option.value = id;
+    option.textContent = label;
+    el.inputCardSet.appendChild(option);
+  });
+  el.inputCardSet.value = selectedCardArtSet;
 }
 
 /* ---------- screens ---------- */
@@ -850,7 +868,7 @@ function renderHand() {
     const elCard = document.createElement('div');
     const earmarked = state.buyCandidates && state.buyCandidates.includes(i);
     elCard.className = `card symbol-${card.symbol || 'action'}${earmarked ? ' earmarked' : ''}`;
-    if (CARD_ARTWORK[card.id]) elCard.classList.add('has-art');
+    if (CARD_ARTWORK[card.id]) elCard.classList.add('has-art', `art-set-${selectedCardArtSet}`);
     const markedForDiscard = endTurnDiscardIndexes.has(i);
     if (endTurnSelectionActive) {
       elCard.classList.add('end-turn-selectable');
@@ -918,7 +936,7 @@ function renderCardPile(elementId, cards, label, pileType) {
 
   cards.forEach((card, i) => {
     const elCard = document.createElement('div');
-    elCard.className = `${pileType}-card card symbol-${card.symbol || 'action'}${CARD_ARTWORK[card.id] ? ' has-art' : ''}`;
+    elCard.className = `${pileType}-card card symbol-${card.symbol || 'action'}${cardArtworkClasses(card)}`;
     const depth = Math.min(cards.length - i - 1, 6);
     elCard.style.left = `${depth * 2}px`;
     elCard.style.top = `${depth * 2}px`;
@@ -933,6 +951,10 @@ function renderCardPile(elementId, cards, label, pileType) {
   countOverlay.className = `pile-count ${pileType}-count`;
   countOverlay.innerHTML = `<span>${label}</span><strong>${cards.length}</strong>`;
   container.appendChild(countOverlay);
+}
+
+function cardArtworkClasses(card) {
+  return CARD_ARTWORK[card.id] ? ` has-art art-set-${selectedCardArtSet}` : '';
 }
 
 function cardFaceMarkup(card, showCost) {
@@ -952,7 +974,8 @@ function cardFaceMarkup(card, showCost) {
     `;
   }
   return `
-    <img class="card-art" src="artwork/cards/${artwork}.png" alt="">
+    <img class="card-art" src="artwork/cards_${selectedCardArtSet}/${artwork}.png" alt="">
+    ${selectedCardArtSet === 'v2' ? `<div class="card-title-banner">${card.name}</div>` : ''}
     <div class="card-symbol-badge" aria-hidden="true">${symbol}</div>
     <div class="card-info">${stats}</div>
   `;
@@ -970,7 +993,7 @@ function renderMarket() {
     el.reserveHeader.textContent = 'Reserve Supply — Transmitter active: pick any card for free!';
     state.marketSupply.forEach((card) => {
       const elCard = document.createElement('div');
-      elCard.className = `market-card symbol-${card.symbol || 'action'}${CARD_ARTWORK[card.id] ? ' has-art' : ''} free-pick-target`;
+      elCard.className = `market-card symbol-${card.symbol || 'action'}${cardArtworkClasses(card)} free-pick-target`;
       elCard.innerHTML = `${cardFaceMarkup(card, true)}<div class="stock-count">${card.count} left</div>`;
       elCard.title = `Take ${card.name} for free — ${card.count} available`;
       elCard.addEventListener('click', () => onMarketCardClick(null, card.id));
@@ -992,7 +1015,7 @@ function renderMarket() {
       return;
     }
     const affordable = isMyBuyPhase && state.coins >= card.cost - 1e-9;
-    elCard.className = `market-card symbol-${card.symbol || 'action'}${CARD_ARTWORK[card.id] ? ' has-art' : ''} ${
+    elCard.className = `market-card symbol-${card.symbol || 'action'}${cardArtworkClasses(card)} ${
       isMyBuyPhase ? (affordable ? 'affordable' : 'unaffordable') : 'inactive-phase'
     }`;
     elCard.addEventListener('click', () => onMarketCardClick(i, card.id));
@@ -1017,7 +1040,7 @@ function renderMarket() {
     const elCard = document.createElement('div');
     const canBuyFromReserve = isMyBuyPhase && state.hasEmptyMarketSlot;
     const affordable = canBuyFromReserve && state.coins >= card.cost - 1e-9;
-    elCard.className = `market-card reserve-card symbol-${card.symbol || 'action'}${CARD_ARTWORK[card.id] ? ' has-art' : ''} ${
+    elCard.className = `market-card reserve-card symbol-${card.symbol || 'action'}${cardArtworkClasses(card)} ${
       canBuyFromReserve ? (affordable ? 'affordable' : 'unaffordable') : 'reserve-locked'
     }`;
     elCard.addEventListener('click', () => onMarketCardClick(null, card.id));
@@ -1323,7 +1346,7 @@ function showHoverZoom(card) {
   el.overlayCardPreview.classList.add('hover-zoom');
   el.btnCloseCardPreview.classList.add('hidden');
   el.btnCardPreviewAction.classList.add('hidden');
-  el.cardPreviewCard.className = `card-preview-card card symbol-${card.symbol || 'action'}${CARD_ARTWORK[card.id] ? ' has-art' : ''}`;
+  el.cardPreviewCard.className = `card-preview-card card symbol-${card.symbol || 'action'}${cardArtworkClasses(card)}`;
   el.cardPreviewCard.innerHTML = cardFaceMarkup(card, true);
   el.cardPreviewRule.textContent = cardRuleText(card);
   el.overlayCardPreview.classList.remove('hidden');
@@ -1517,7 +1540,7 @@ function showCardPreview(card, { label, action }) {
   cardPreviewAction = action;
   el.overlayCardPreview.classList.remove('hover-zoom');
   el.btnCloseCardPreview.classList.remove('hidden');
-  el.cardPreviewCard.className = `card-preview-card card symbol-${card.symbol || 'action'}${CARD_ARTWORK[card.id] ? ' has-art' : ''}`;
+  el.cardPreviewCard.className = `card-preview-card card symbol-${card.symbol || 'action'}${cardArtworkClasses(card)}`;
   el.cardPreviewCard.innerHTML = cardFaceMarkup(card, true);
   el.cardPreviewRule.textContent = cardRuleText(card);
   el.btnCardPreviewAction.textContent = label;
@@ -1557,6 +1580,7 @@ window.addEventListener('error', (e) => {
 function init() {
   console.log('init() called');
   initializeDisplaySettings();
+  populateCardArtSets();
   try {
     populateMaps(Object.keys(MAPS));
     console.log('populateMaps done, options:', el.inputMap?.options.length);
@@ -1584,6 +1608,9 @@ function init() {
   });
 
   el.btnStart.addEventListener('click', () => send({ type: 'start' }));
+  el.inputCardSet.addEventListener('change', () => {
+    selectedCardArtSet = el.inputCardSet.value;
+  });
 
   el.btnLeaveWait.addEventListener('click', () => { showScreen('connect'); });
 

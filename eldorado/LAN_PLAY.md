@@ -24,12 +24,12 @@ The host runs the game server; other players open the host's address in a browse
    - **Windows:** run `ipconfig` and use the IPv4 address for the active Wi-Fi or Ethernet adapter.
    - **Linux:** run `hostname -I` and use the address for the active network interface.
 
-4. On the host, open `http://localhost:8666/eldorado/`. Select **2-Player (online)**, choose a map, and select **Create Room**. Share the room code with the other player.
+4. On the host, open `http://localhost:8666/eldorado/`. Select **2-Player (online)**, choose a map and card-art style, then select **Create Room**. Share the room code with the other player.
 
 ## Join from another device
 
 1. Open `http://HOST-IP:8666/eldorado/` in a browser, replacing `HOST-IP` with the host's LAN address (for example, `http://192.168.1.25:8666/eldorado/`).
-2. Select **2-Player (online)**, enter a name and the room code, then select **Join**.
+2. Select **2-Player (online)**, choose a card-art style, enter a name and the room code, then select **Join**. The host and joining player can use different styles; the choice only affects illustrations.
 
 The game uses the same port for the web page and live game connection; no separate WebSocket port is needed.
 

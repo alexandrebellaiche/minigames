@@ -617,7 +617,7 @@ h1 {
 }
 .hex .start-label {
   position: absolute;
-  top: 8%;
+  top: 13px;
   left: 50%;
   right: auto;
   width: max-content;
@@ -769,20 +769,20 @@ h1 {
   }
 
   .hex.start-space .pieces {
-    bottom: 24%;
+    bottom: 25%;
     gap: 2px;
   }
 
   .hex.start-space .piece {
-    flex-basis: 18px;
-    width: 18px;
-    height: 25px;
+    flex-basis: 14px;
+    width: 14px;
+    height: 20px;
   }
 
   .hex .start-label {
-    top: 4px;
+    top: 9px;
     padding: 1px 4px;
-    font-size: 0.36rem;
+    font-size: 0.34rem;
   }
 }
 
@@ -798,14 +798,20 @@ h1 {
   .piece { flex-basis: 16px; width: 16px; height: 22px; }
 
   .hex.start-space .pieces {
-    bottom: 26%;
+    bottom: 20%;
     gap: 1px;
   }
 
   .hex.start-space .piece {
-    flex-basis: 13px;
-    width: 13px;
-    height: 18px;
+    flex-basis: 12px;
+    width: 12px;
+    height: 16px;
+  }
+
+  .hex .start-label {
+    top: 8px;
+    padding: 0 3px;
+    font-size: 0.28rem;
   }
 }
 

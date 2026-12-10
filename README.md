@@ -12,6 +12,8 @@ A collection of browser-based minigames.
 
 El Dorado uses adjacent hex movement, with legal destinations highlighted in gold and refreshed after each move. Its tabletop layout keeps the board central and the hand and card piles in a bottom tray; the market and Reserve open in a drawer. At turn end, players choose individually which unused cards to keep or discard, then draw back to four. The draw deck uses the supplied card-back artwork.
 
+Choose the v1 or v2 card artwork from the initial screen; each browser can use its own style. The start tile keeps its label centered and player tokens inside the hex, and the map scrolls horizontally to the El Dorado gate.
+
 Useful El Dorado resources: [rules PDF](https://bghub.org/r/thequestforeldorado.pdf) and [official setup sheet](https://teseraru.com/images/items/1183371/Quest_for_El_Dorado_Official_Setup_Sheet.pdf).
 
 ## Run

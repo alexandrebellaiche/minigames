@@ -23,20 +23,20 @@
 
 ### Client model
 - Thin client: renders the state it receives from the server; user clicks are sent as intent messages (`play_card`, `buy_card`, `toggle_buy`, `enter_special`, `remove_cards`, `free_pick`, and `end_turn` with the indexes of cards to discard).
-- Connection screens handle name entry, mode selection (AI / 2-player), map selection, and room join.
+- Connection screens handle name entry, mode selection (AI / 2-player), map selection, per-browser card-art selection (v1 / v2), and room join.
 - The draw deck uses `artwork/card-back.png`; the draw, discard, and removed-from-play piles match the hand-card height.
 - The game uses a tabletop layout: the board gets the main viewport, turn controls sit directly above the hand, and the market opens in a dismissible drawer with reserve supply arranged six cards across in two rows.
 - The Midnight Canopy palette uses deep blue-green backgrounds, slate/teal surfaces, mint actions, and restrained gold while retaining distinct card-power colors.
 - Color-coded explorer pawns identify players; movement animates one adjacent hex at a time with an 850 ms hop, respecting reduced-motion preferences.
 - The collapsible Display options on the landing page controls movement step duration (0–5000 ms), hop lift (0–80%), and desktop hex width (48–140 px; height follows the current 1.15:1 ratio). Changes save per browser; `config.js` provides defaults, and mobile hex sizes remain responsive.
 - The board opens at a closer scale around the starting entrance, showing about 15 route spaces ahead on desktop while retaining compact hexes on small screens.
-- Illustrated cards keep their existing artwork, with symbol-based frame colors (green machete, blue paddle, yellow coin, white wild, purple action), slate stat panels, and a gold symbol medallion.
+- Illustrated cards use symbol-based frame colors (green machete, blue paddle, yellow coin, white wild, purple action) and a gold symbol medallion. The v2 set adds a parchment mat, inset art, and a matching title plaque; card-art choice is local to each browser.
 - The server checks that the requesting player owns the active turn before it accepts card play, purchase selection, buying, special-space entry, card removal, or turn-end intents.
 
 ### Maps
 - Seven preset boards: **Home Stretch** (default, inspired by the 1-star setup), **Winding Paths** (inspired by the 2-star setup), **Over the River and Through the Woods** (beginner), **Short and Sweet** (standard), **Take Out the Trash** (advanced), **The Isthmus** (expert), and **The River Delta** (expert).
-- Each preset places its start on the outer edge of the first 37-space hex tile and renders that space as a marked entrance. Axial tile placements and a three-space finish tile define the playable board; movement uses adjacent hexes and may go sideways or backward.
-- Every legal destination is highlighted with a bright gold outline and pulsing glow. The destination count and highlights refresh after movement completes. Each board ends at the gate to El Dorado and is chosen when the room is created.
+- Each preset places its start on the outer edge of the first 37-space hex tile and renders that space as a centered, marked entrance with player tokens positioned inside the hex. Axial tile placements and a three-space finish tile define the playable board; movement uses adjacent hexes and may go sideways or backward.
+- Every legal destination is highlighted with a bright gold outline and pulsing glow. The destination count and highlights refresh after movement completes. Each board ends at the gate to El Dorado at the far end of the horizontally scrollable map and is chosen when the room is created.
 
 ### Useful resources
 - Rules: [The Quest for El Dorado rulebook (PDF)](https://bghub.org/r/thequestforeldorado.pdf)

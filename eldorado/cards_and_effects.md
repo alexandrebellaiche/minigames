@@ -93,6 +93,10 @@ There are 18 marketplace card types, with 3 copies of each.
 
 For host and join instructions over the same Wi-Fi or wired network, see the [El Dorado LAN play guide](LAN_PLAY.md).
 
+## Card artwork
+
+Choose the v1 or v2 card artwork set from the initial screen. This changes illustrations only, and each browser can choose its own set. The v2 style uses a parchment-colored mat, symbol-colored frame and title banner, and inset card art.
+
 ## Sources
 
 - Rules and setup references: [rulebook (PDF)](https://bghub.org/r/thequestforeldorado.pdf) · [official setup sheet (PDF)](https://teseraru.com/images/items/1183371/Quest_for_El_Dorado_Official_Setup_Sheet.pdf)
