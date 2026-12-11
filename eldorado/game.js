@@ -124,6 +124,7 @@ const CARD_ARTWORK = {
 const CARD_ART_SETS = [
   { id: 'v1', label: 'v1' },
   { id: 'v2', label: 'v2' },
+  { id: 'v3', label: 'v3' },
 ];
 let selectedCardArtSet = 'v1';
 
@@ -363,7 +364,8 @@ function populateMaps(mapKeys) {
   mapKeys.forEach((k) => {
     const o = document.createElement('option');
     o.value = k;
-    o.textContent = `${MAPS[k] ? MAPS[k].name : k} — ${MAPS[k] ? MAPS[k].desc : ''}`;
+    o.textContent = MAPS[k] ? MAPS[k].name : k;
+    if (MAPS[k]) o.title = MAPS[k].desc;
     el.inputMap.appendChild(o);
   });
   if (mapKeys.includes(selectedMap)) el.inputMap.value = selectedMap;
@@ -1053,7 +1055,7 @@ function cardFaceMarkup(card, showCost) {
   }
   return `
     <img class="card-art" src="artwork/cards_${selectedCardArtSet}/${artwork}.png" alt="">
-    ${selectedCardArtSet === 'v2' ? `<div class="card-title-banner">${card.name}</div>` : ''}
+    ${selectedCardArtSet === 'v2' || selectedCardArtSet === 'v3' ? `<div class="card-title-banner">${card.name}</div>` : ''}
     <div class="card-symbol-badge" aria-hidden="true">${symbol}</div>
     <div class="card-info">${stats}</div>
   `;

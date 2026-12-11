@@ -95,7 +95,7 @@ For host and join instructions over the same Wi-Fi or wired network, see the [El
 
 ## Card artwork
 
-Choose the v1 or v2 card artwork set from the initial screen. This changes illustrations only, and each browser can choose its own set. The v2 style uses a parchment-colored mat, symbol-colored frame and title banner, and inset card art.
+Choose the v1, v2, or v3 card artwork set (`artwork/cards_v1/`, `artwork/cards_v2/`, `artwork/cards_v3/`) from the initial screen. This changes illustrations only, and each browser can choose its own set. The v2 and v3 styles use a parchment-colored mat, symbol-colored frame and title banner, and inset card art. The v3 set was split from the 7×3 `artwork/card_sheet_v3.jpeg` sheet in reading order — greens, blues, yellows, whites, then purples, in power order within each colour — and uses the same filenames as v1/v2 (e.g. `travel-log.png`).
 
 ## Sources
 

@@ -152,6 +152,19 @@ h1 {
   font-size: 0.85rem;
 }
 
+#input-card-set {
+  flex: 0 0 4rem;
+  width: 4rem;
+  margin-right: auto;
+}
+
+#input-map {
+  flex: 0 1 auto;
+  width: auto;
+  max-width: calc(100% - 6.5rem);
+  margin-right: auto;
+}
+
 .join-row {
   gap: 0.4rem;
 }
@@ -646,22 +659,20 @@ h1 {
 .hex.dorado .symbol { font-size: 1.8rem; }
 .hex.route-hex { filter: brightness(1.08); }
 
-@keyframes legal-hex-glow {
+/* Legal hexes gently scale up and down ("breathe") — no colour change */
+@keyframes legal-hex-breathe {
   from {
-    filter: drop-shadow(0 0 2px rgba(255, 249, 218, 0.95)) drop-shadow(0 0 5px rgba(238, 176, 31, 0.8));
+    transform: scale(1);
   }
   to {
-    filter: drop-shadow(0 0 4px #fff) drop-shadow(0 0 11px #f4c844);
+    transform: scale(1.07);
   }
 }
 
 .hex.highlighted {
-  --tile-border: #fff0a0;
   z-index: 6;
-  filter: drop-shadow(0 0 3px #fff4bf) drop-shadow(0 0 8px rgba(238, 176, 31, 0.95));
-  animation: legal-hex-glow 1.1s ease-in-out infinite alternate;
+  animation: legal-hex-breathe 1.1s ease-in-out infinite alternate;
 }
-.hex.highlighted::before { inset: 3px; }
 .hex.highlighted.interactive { cursor: pointer; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1382,20 +1393,26 @@ h1 {
 }
 
 .card.has-art.art-set-v2,
-.market-card.has-art.art-set-v2 {
+.card.has-art.art-set-v3,
+.market-card.has-art.art-set-v2,
+.market-card.has-art.art-set-v3 {
   border-width: 4px;
   background: #f0e2c2;
 }
 
 .card.has-art.art-set-v2::before,
-.market-card.has-art.art-set-v2::before {
+.card.has-art.art-set-v3::before,
+.market-card.has-art.art-set-v2::before,
+.market-card.has-art.art-set-v3::before {
   inset: 2px;
   border: 2px solid rgba(255, 246, 218, 0.95);
   border-radius: 7px;
 }
 
 .card.has-art.art-set-v2 .card-art,
-.market-card.has-art.art-set-v2 .card-art {
+.card.has-art.art-set-v3 .card-art,
+.market-card.has-art.art-set-v2 .card-art,
+.market-card.has-art.art-set-v3 .card-art {
   inset: 18% 0%;
   width: 99%;
   height: 66%;
@@ -1430,15 +1447,21 @@ h1 {
 }
 
 .card.has-art.art-set-v2 .card-info,
-.market-card.has-art.art-set-v2 .card-info {
+.card.has-art.art-set-v3 .card-info,
+.market-card.has-art.art-set-v2 .card-info,
+.market-card.has-art.art-set-v3 .card-info {
   border-top: 1px solid var(--art-frame-shade);
   background: #f0e2c2;
 }
 
 .card.has-art.art-set-v2 .power,
 .card.has-art.art-set-v2 .cost,
+.card.has-art.art-set-v3 .power,
+.card.has-art.art-set-v3 .cost,
 .market-card.has-art.art-set-v2 .power,
-.market-card.has-art.art-set-v2 .cost {
+.market-card.has-art.art-set-v2 .cost,
+.market-card.has-art.art-set-v3 .power,
+.market-card.has-art.art-set-v3 .cost {
   background: var(--art-frame-shade);
   border-color: #fff0c8;
 }
