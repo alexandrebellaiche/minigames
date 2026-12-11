@@ -1279,7 +1279,7 @@ h1 {
 }
 .market-card .stock-count {
   position: absolute;
-  z-index: 2;
+  z-index: 999999;
   top: 3px;
   right: 3px;
   padding: 0.1rem 0.25rem;
@@ -1288,6 +1288,8 @@ h1 {
   color: #fff;
   font-size: 0.55rem;
   font-weight: 700;
+  pointer-events: none;
+  transform: translateZ(0);
 }
 
 .card.selected, .market-card.selected {
