@@ -562,6 +562,49 @@ function renderHud() {
   el.coins.textContent = `Coins: ${state.coins}`;
 }
 
+function handCoinValue(card) {
+  return card.symbol === 'coin' ? card.power : 0.5;
+}
+
+function maxCoinsFromHand(hand) {
+  return (hand || []).reduce((sum, card) => sum + handCoinValue(card), 0);
+}
+
+function cheapestBuyableCost() {
+  const piles = [...(state.market || [])];
+  // Reserve piles only become purchasable once a market slot is empty.
+  if (state.hasEmptyMarketSlot) piles.push(...(state.reserve || []));
+  const costs = piles
+    .filter(pile => pile && pile.count > 0 && Number.isFinite(pile.cost))
+    .map(pile => pile.cost);
+  return costs.length ? Math.min(...costs) : Infinity;
+}
+
+/* Buying is only a real step when the player still holds cards worth at
+   least the cheapest available market card. Otherwise the buy phase is
+   skipped entirely: no "Go to Buy" affordance, step shown as skipped. */
+function canStillBuy() {
+  if (!state || state.buyUsed) return false;
+  const hand = state.hands?.[myId] || [];
+  if (hand.length === 0) return false;
+  return maxCoinsFromHand(hand) >= cheapestBuyableCost() - 1e-9;
+}
+
+function buySkipReason() {
+  const hand = state.hands?.[myId] || [];
+  if (hand.length === 0) return 'no cards left in hand';
+  const cheapest = cheapestBuyableCost();
+  return Number.isFinite(cheapest)
+    ? `can't afford the cheapest card (${cheapest} coins)`
+    : 'market is empty';
+}
+
+function hasPlayableActionCard(hand) {
+  // Native already appears in movementOptions; other actions can be played
+  // from hand even when no hex is reachable (e.g. Scientist draws cards).
+  return (hand || []).some(card => card.action && card.id !== 'native');
+}
+
 function renderPhaseBar() {
   const me = state.players[myId];
   const unresolvedEffect = state.pendingRemoval || state.freePick !== null;
@@ -586,8 +629,12 @@ function renderPhaseBar() {
   el.phaseStepMove.classList.toggle('active', !isBuy);
   el.phaseStepBuy.classList.toggle('active', isBuy);
 
-  el.phaseStepMove.disabled = !myTurn || unresolvedEffect || !isBuy || state.buyUsed || paymentMode || selectedWildCardIndex !== null;
-  el.phaseStepBuy.disabled = !myTurn || unresolvedEffect || isBuy || paymentMode || selectedWildCardIndex !== null;
+  // The stepper is a read-only progress indicator now; the single
+  // primary button in .phase-actions drives phase changes.
+  const buyAvailable = canStillBuy();
+  const buySkipped = !state.buyUsed && !buyAvailable && state.phase === 'movement';
+  el.phaseStepBuy.classList.toggle('skipped', buySkipped);
+  el.phaseStepBuy.textContent = buySkipped ? '2 · Buy — skipped' : '2 · Buy';
 
   if (!myTurn) {
     const activePlayer = state.players[state.currentIndex];
@@ -605,18 +652,37 @@ function renderPhaseBar() {
   } else if (!isBuy) {
     const selectedCard = state.hands?.[myId]?.[selectedMovementCardIndex];
     const wildCard = state.hands?.[myId]?.[selectedWildCardIndex];
-    el.phaseHint.textContent = wildCard
-      ? `Choose a terrain for ${wildCard.name}, then click a glowing hex.`
-      : paymentMode
-        ? 'Select cards to pay for the highlighted space.'
-        : selectedCard
-          ? `${selectedCard.name} selected. ${legalDestinationText}. Click a destination.`
-          : `${legalDestinationText}. Click one to move, or select a card first.`;
-    el.btnPhaseNext.textContent = 'Go to Buy Phase →';
-    el.btnPhaseNext.className = 'btn-primary btn-sm';
-    el.btnPhaseNext.disabled = unresolvedEffect || paymentMode || selectedWildCardIndex !== null;
+    const hand = state.hands?.[myId] || [];
+    const noMovesOrActions = legalDestinationCount === 0 && !hasPlayableActionCard(hand);
+    if (wildCard) {
+      el.phaseHint.textContent = `Choose a terrain for ${wildCard.name}, then click a glowing hex.`;
+    } else if (paymentMode) {
+      el.phaseHint.textContent = 'Select cards to pay for the highlighted space.';
+    } else if (noMovesOrActions) {
+      el.phaseHint.textContent = buyAvailable
+        ? 'No moves or actions available — go to the Buy phase, or end your turn.'
+        : `No moves or actions available, and buying is skipped (${buySkipReason()}) — end your turn.`;
+    } else if (selectedCard) {
+      el.phaseHint.textContent = `${selectedCard.name} selected. ${legalDestinationText}. Click a destination.`;
+    } else if (!buyAvailable) {
+      el.phaseHint.textContent = `${legalDestinationText}. Click one to move, or select a card first. (Buy skipped: ${buySkipReason()}.)`;
+    } else {
+      el.phaseHint.textContent = `${legalDestinationText}. Click one to move, or select a card first.`;
+    }
+    if (buyAvailable) {
+      el.btnPhaseNext.textContent = 'Go to Buy Phase →';
+      el.btnPhaseNext.className = 'btn-primary btn-sm';
+      el.btnPhaseNext.disabled = unresolvedEffect || paymentMode || selectedWildCardIndex !== null;
+    } else {
+      // No buy step to offer: End Turn (fixed spot, right end of the
+      // action deck) is the only primary action left.
+      el.btnPhaseNext.classList.add('hidden');
+    }
   } else if (state.buyUsed) {
     el.phaseHint.textContent = 'Card purchased! Click End Turn to finish.';
+    el.btnPhaseNext.classList.add('hidden');
+  } else if (!buyAvailable) {
+    el.phaseHint.textContent = `Nothing affordable (${buySkipReason()}) — end your turn.`;
     el.btnPhaseNext.classList.add('hidden');
   } else {
     el.phaseHint.textContent = `Coins: ${state.coins} — click hand cards to add coins (non-coins = ½), then click a market card to buy.`;
@@ -1274,6 +1340,33 @@ function renderEndTurn() {
   el.btnEndTurn.disabled = !me || me.isAI || unresolvedEffect;
 }
 
+/* Begin ending the turn. With no cards left in hand there is nothing to
+   keep or discard, so skip the selection step and end the turn at once. */
+function startEndTurn() {
+  const hand = state?.hands?.[myId] || [];
+  selectedCardIndexes.clear();
+  clearMovementSelection();
+  pendingMovementDestination = null;
+  paymentMode = false;
+  pendingSpecialDestination = null;
+  paymentContext = '';
+  if (hand.length === 0) {
+    endTurnSelectionActive = false;
+    endTurnSubmissionPending = false;
+    endTurnDiscardIndexes.clear();
+    pendingPlayedCard = null;
+    send({ type: 'end_turn', discardCardIndexes: [] });
+    return;
+  }
+  endTurnSelectionActive = true;
+  endTurnSubmissionPending = false;
+  endTurnDiscardIndexes.clear();
+  renderHand();
+  renderMap();
+  renderCardControls();
+  renderPhaseBar();
+}
+
 /* ---------- animations & hover zoom ---------- */
 
 function captureCardPlaySnapshot(cardEl, card) {
@@ -1633,20 +1726,6 @@ function init() {
     });
   });
 
-  el.phaseStepMove.addEventListener('click', () => {
-    selectedCardIndexes.clear();
-    clearMovementSelection();
-    paymentMode = false;
-    send({ type: 'set_phase', phase: 'movement' });
-  });
-
-  el.phaseStepBuy.addEventListener('click', () => {
-    selectedCardIndexes.clear();
-    clearMovementSelection();
-    paymentMode = false;
-    send({ type: 'set_phase', phase: 'buy' });
-  });
-
   el.btnMarketToggle.addEventListener('click', () => {
     setMarketDrawerOpen(!marketDrawerOpen);
   });
@@ -1661,20 +1740,7 @@ function init() {
     send({ type: 'set_phase', phase: nextPhase });
   });
 
-  el.btnEndTurn.addEventListener('click', () => {
-    endTurnSelectionActive = true;
-    endTurnSubmissionPending = false;
-    endTurnDiscardIndexes.clear();
-    selectedCardIndexes.clear();
-    clearMovementSelection();
-    pendingMovementDestination = null;
-    paymentMode = false;
-    pendingSpecialDestination = null;
-    paymentContext = '';
-    renderHand();
-    renderMap();
-    renderCardControls();
-  });
+  el.btnEndTurn.addEventListener('click', startEndTurn);
 
   el.btnCloseCardPreview.addEventListener('click', closeCardPreview);
   el.overlayCardPreview.addEventListener('click', (event) => {

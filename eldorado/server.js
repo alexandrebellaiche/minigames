@@ -806,6 +806,23 @@ class Game {
     if (this.gameOver || this.freePick !== null || this.pendingRemoval) return { ok: false, error: 'Resolve the current card effect first.' };
     if (phase !== 'movement' && phase !== 'buy') return { ok: false, error: 'Invalid phase.' };
     if (phase === 'movement' && this.buyUsed) return { ok: false, error: 'Already bought a card this turn.' };
+    if (phase === 'buy') {
+      // Skip the buy phase entirely when it cannot possibly apply: no
+      // cards left in hand, or the whole hand is worth less than the
+      // cheapest card that can actually be bought right now.
+      const p = this.players[this.currentIndex];
+      if (p.hand.length === 0) return { ok: false, error: 'No cards left in hand to buy with.' };
+      const maxCoins = p.hand.reduce((sum, card) => sum + cardCoinValue(card), 0);
+      const buyable = [
+        ...this.market.filter(pile => pile && pile.count > 0),
+        ...(this.hasEmptyMarketSlot() ? this.reserve.filter(pile => pile.count > 0) : []),
+      ];
+      if (buyable.length === 0) return { ok: false, error: 'No market cards available to buy.' };
+      const cheapest = Math.min(...buyable.map(pile => pile.cost));
+      if (maxCoins < cheapest - 1e-9) {
+        return { ok: false, error: `Cannot afford any market card (cheapest costs ${cheapest}).` };
+      }
+    }
     if (this.phase === phase) return { ok: true };
 
     this.phase = phase;
