@@ -1288,10 +1288,12 @@ wss.on('connection', (ws) => {
 
     if (type === 'join') {
       const { name, mode, mapKey, room } = msg;
-      if (!name || !mode || !mapKey) {
+      if (!mode || !mapKey) {
         ws.send(JSON.stringify({ type: 'error', error: 'Missing join fields' }));
         return;
       }
+      // A blank name is fine: the player is named after their slot below.
+      const providedName = typeof name === 'string' ? name.trim().slice(0, 16) : '';
 
       if (!MAPS[mapKey]) {
         ws.send(JSON.stringify({ type: 'error', error: 'Unknown map.' }));
@@ -1327,7 +1329,7 @@ wss.on('connection', (ws) => {
           return;
         }
       } else {
-        const created = createGame({ name: name || 'Player', mode, mapKey });
+        const created = createGame({ name: providedName || 'Player 1', mode, mapKey });
         roomId = created.roomId;
         game = created.game;
       }
@@ -1344,8 +1346,10 @@ wss.on('connection', (ws) => {
 
       currentRoom = roomId;
       currentPlayerIndex = playerIndex;
-      // store the joining player's name (host name set at creation)
-      game.players[playerIndex].name = name;
+      // Store the joining player's name; with no name provided, fall back to
+      // the slot number so the room creator is "Player 1" and the guest is
+      // "Player 2" (slot 0 is always the creator).
+      game.players[playerIndex].name = providedName || (playerIndex === 0 ? 'Player 1' : 'Player 2');
       r.clients.add(ws);
       r.playerByWs.set(ws, playerIndex);
 

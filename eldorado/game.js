@@ -1605,14 +1605,14 @@ function init() {
   el.btnCreate.addEventListener('click', () => {
     const mode = document.querySelector('.mode-btn.active')?.dataset.mode || 'ai';
     const mapKey = el.inputMap.value;
-    send({ type: 'join', name: el.inputName.value.trim() || 'Player', mode, mapKey });
+    send({ type: 'join', name: el.inputName.value.trim(), mode, mapKey });
   });
 
   el.btnJoin.addEventListener('click', () => {
     const mode = document.querySelector('.mode-btn.active')?.dataset.mode || 'ai';
     send({
       type: 'join',
-      name: el.inputName.value.trim() || 'Player',
+      name: el.inputName.value.trim(),
       mode,
       mapKey: el.inputMap.value,
       room: el.inputRoom.value.trim().toUpperCase(),
