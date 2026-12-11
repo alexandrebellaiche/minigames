@@ -448,6 +448,8 @@ class Game {
       removed: [],
       blockades: 0,
     }));
+    this.started = mode !== '2p';
+    this.firstPlayerIndex = 0; // placeholder in the lobby; randomised on start for 2-player rooms
     this.currentIndex = 0;
     this.phase = 'movement';
     this.coins = 0;
@@ -941,7 +943,7 @@ class Game {
     const endedTurnMessage = `${p.name} kept ${keptCount} and discarded ${discardedCards.length} ${discardedLabel}.`;
     this.currentIndex = (this.currentIndex + 1) % this.players.length;
 
-    if (this.finalRound && this.currentIndex === 0) {
+    if (this.finalRound && this.currentIndex === this.firstPlayerIndex) {
       this.finishGame();
       return { ok: true };
     }
@@ -1089,9 +1091,14 @@ class Game {
   /* ---------- state for client ---------- */
 
   clientState() {
+    const room = rooms.get(this.roomId);
     return {
       roomId: this.roomId,
       mode: this.mode,
+      started: this.started,
+      firstPlayerIndex: this.started ? this.firstPlayerIndex : null,
+      connectedPlayerIds: room ? [...new Set(room.playerByWs.values())].sort((a, b) => a - b) : [],
+      connectedPlayers: room ? new Set(room.playerByWs.values()).size : 0,
       mapName: MAPS[this.mapKey].name,
       mapDifficulty: MAPS[this.mapKey].difficulty,
       tileIds: MAPS[this.mapKey].tiles,
@@ -1157,7 +1164,16 @@ class Game {
 const rooms = new Map(); // roomId -> { game, clients: Set<ws>, playerByWs: Map<ws, playerIndex> }
 
 function makeRoomId() {
-  return Math.random().toString(36).slice(2, 6).toUpperCase();
+  let roomId;
+  do {
+    roomId = Math.random().toString(36).slice(2, 6).toUpperCase();
+  } while (rooms.has(roomId));
+  return roomId;
+}
+
+function bothPlayersPresent(room) {
+  const occupied = new Set(room.playerByWs.values());
+  return occupied.has(0) && occupied.has(1);
 }
 
 function createGame({ name, mode, mapKey }) {
@@ -1277,28 +1293,54 @@ wss.on('connection', (ws) => {
         return;
       }
 
-      let roomId = room;
+      if (!MAPS[mapKey]) {
+        ws.send(JSON.stringify({ type: 'error', error: 'Unknown map.' }));
+        return;
+      }
+
+      let roomId;
       let game;
-      if (roomId && rooms.has(roomId)) {
-        const r = rooms.get(roomId);
-        if (r.clients.size >= 2) {
+      // A join request carries a `room` field (even when empty); a create request does not.
+      // Joining a code that does not exist must fail loudly instead of silently
+      // creating a different room where the guest would wait alone forever.
+      const joinRequested = Object.prototype.hasOwnProperty.call(msg, 'room');
+      const requestedRoomId = typeof room === 'string' ? room.trim().toUpperCase() : '';
+      if (joinRequested || requestedRoomId) {
+        if (!requestedRoomId) {
+          ws.send(JSON.stringify({ type: 'error', error: 'Enter a room code to join.' }));
+          return;
+        }
+        if (!rooms.has(requestedRoomId)) {
+          ws.send(JSON.stringify({ type: 'error', error: `Room ${requestedRoomId} not found. Check the code and try again.` }));
+          return;
+        }
+        const existing = rooms.get(requestedRoomId);
+        game = existing.game;
+        roomId = game.roomId;
+        const occupiedSlots = new Set(existing.playerByWs.values());
+        if (game.mode === 'ai' && occupiedSlots.size >= 1) {
+          ws.send(JSON.stringify({ type: 'error', error: 'That room is a solo game against the AI.' }));
+          return;
+        }
+        if (occupiedSlots.size >= 2) {
           ws.send(JSON.stringify({ type: 'error', error: 'Room full' }));
           return;
         }
-        game = r.game;
-        roomId = r.game.roomId;
       } else {
         const created = createGame({ name: name || 'Player', mode, mapKey });
         roomId = created.roomId;
         game = created.game;
       }
 
-      // assign player index
+      // Assign the first free player slot (0 = host, 1 = guest). Using the
+      // connection count here would duplicate a slot after a disconnect.
       const r = rooms.get(roomId);
-      let playerIndex;
-      if (r.playerByWs.size === 0) playerIndex = 0;
-      else if (r.playerByWs.size === 1) playerIndex = 1;
-      else { ws.send(JSON.stringify({ type: 'error', error: 'Room full' })); return; }
+      const occupied = new Set(r.playerByWs.values());
+      const playerIndex = [0, 1].find(index => !occupied.has(index));
+      if (playerIndex === undefined) {
+        ws.send(JSON.stringify({ type: 'error', error: 'Room full' }));
+        return;
+      }
 
       currentRoom = roomId;
       currentPlayerIndex = playerIndex;
@@ -1307,9 +1349,9 @@ wss.on('connection', (ws) => {
       r.clients.add(ws);
       r.playerByWs.set(ws, playerIndex);
 
-      // if 2p and both present, mark started; AI starts immediately
-      if (game.mode === '2p' && r.clients.size === 2) {
-        game.message = 'Both players joined. Player 1 starts.';
+      // Keep 2-player rooms in the lobby until the host starts the game.
+      if (game.mode === '2p' && !game.started && bothPlayersPresent(r)) {
+        game.message = 'Both players joined. Waiting for the host to start.';
       }
 
       ws.send(JSON.stringify({
@@ -1338,6 +1380,11 @@ wss.on('connection', (ws) => {
     const game = r.game;
     const pi = currentPlayerIndex;
 
+    if (!game.started && type !== 'start') {
+      ws.send(JSON.stringify({ type: 'error', error: 'Waiting for the host to start the expedition.' }));
+      return;
+    }
+
     if (type === 'play_card') {
       const res = game.playCard(pi, msg.cardIndex, msg.chosenSymbol, msg.destination);
       if (!res.ok) ws.send(JSON.stringify({ type: 'error', error: res.error }));
@@ -1360,10 +1407,22 @@ wss.on('connection', (ws) => {
       const res = game.removeCards(pi, msg.cardIndexes);
       if (!res.ok) ws.send(JSON.stringify({ type: 'error', error: res.error }));
     } else if (type === 'start') {
-      if (pi === 0 && game.mode === '2p' && r.clients.size >= 2) {
-        game.message = 'Expedition underway!';
-        game.broadcast();
+      if (game.mode !== '2p' || game.started) return;
+      if (pi !== 0) {
+        ws.send(JSON.stringify({ type: 'error', error: 'Only the host can start the expedition.' }));
+        return;
       }
+      if (!bothPlayersPresent(r)) {
+        ws.send(JSON.stringify({ type: 'error', error: 'Waiting for the second player to join.' }));
+        return;
+      }
+      // Choose the starting player at random exactly once, when the host
+      // starts a full lobby. firstPlayerIndex also anchors the final round.
+      game.firstPlayerIndex = Math.floor(Math.random() * game.players.length);
+      game.currentIndex = game.firstPlayerIndex;
+      game.started = true;
+      game.message = `${game.players[game.currentIndex].name} was randomly chosen to go first.`;
+      game.broadcast();
     } else if (type === 'end_turn') {
       const res = game.endTurn(pi, msg.discardCardIndexes);
       if (!res.ok) ws.send(JSON.stringify({ type: 'error', error: res.error }));

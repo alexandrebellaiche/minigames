@@ -274,6 +274,11 @@ function connect() {
           const previousState = state;
           state = msg.state;
           myId = msg.you !== undefined ? msg.you : myId;
+          if (!state.started) {
+            showScreen('waiting');
+            renderWaiting();
+            break;
+          }
           if (!previousState || previousState.roomId !== state.roomId) {
             marketDrawerOpen = false;
             endTurnDiscardIndexes.clear();
@@ -396,19 +401,23 @@ function renderWaiting() {
   if (!state) return;
   el.waitRoom.textContent = state.roomId;
   el.waitPlayers.innerHTML = '';
-  state.players.forEach((p, i) => {
+  const connectedIds = state.connectedPlayerIds
+    || state.players.slice(0, state.connectedPlayers).map(p => p.id);
+  state.players.filter(p => connectedIds.includes(p.id)).forEach((p) => {
     const chip = document.createElement('div');
-    chip.className = `player-chip${i === myId ? ' me' : ''}`;
+    chip.className = `player-chip${p.id === myId ? ' me' : ''}`;
     chip.textContent = `${p.isAI ? '🤖 ' : ''}${p.name}`;
     el.waitPlayers.appendChild(chip);
   });
-  const bothJoined = state.players.filter((p) => !p.isAI).length >= 2;
-  el.btnStart.hidden = !(state.mode === '2p' && myId === 0 && bothJoined);
+  const bothJoined = connectedIds.includes(0) && connectedIds.includes(1);
+  const showStart = state.mode === '2p' && myId === 0 && bothJoined && !state.started;
+  el.btnStart.classList.toggle('hidden', !showStart);
+  el.btnStart.hidden = !showStart;
   el.waitHint.textContent =
     state.mode === 'ai'
       ? 'Starting solo expedition vs AI…'
       : state.players.length >= 2
-        ? 'Both players joined — starting…'
+        ? bothJoined ? 'Both players joined — waiting for the host to start.' : 'Waiting for opponent…'
         : 'Waiting for opponent…';
 }
 
@@ -542,9 +551,12 @@ function scrollToPlayer(playerIndex = movementAnimationQueue[0]?.playerIndex ?? 
 
 function renderHud() {
   const p = state.players[state.currentIndex];
-  el.turnLabel.textContent = state.finalRound
-    ? `FINAL ROUND — ${p.name}'s turn`
-    : `${p.name}'s turn${p.isAI ? ' (AI)' : ''}`;
+  const turnText = p.isAI
+    ? `${p.name} (AI)'s turn`
+    : state.currentIndex === myId
+      ? `Your turn (${p.name})`
+      : `Opponent's turn (${p.name})`;
+  el.turnLabel.textContent = state.finalRound ? `FINAL ROUND — ${turnText}` : turnText;
   const phaseTitle = state.phase === 'buy' ? 'Phase 2: Buy Card' : 'Phase 1: Play & Move';
   el.phaseLabel.textContent = phaseTitle;
   el.coins.textContent = `Coins: ${state.coins}`;
