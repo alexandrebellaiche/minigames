@@ -1884,3 +1884,188 @@ body.game-session-active #message {
 @media (prefers-reduced-motion: reduce) {
   .market-drawer { transition: none; }
 }
+
+/* Responsive card scaling: shrink cards (and their contents) on small
+   screens so hand, discard/removed piles and market fit an iPad mini
+   (744-768px portrait, 1024-1133px landscape) or a phone without
+   horizontal scrolling of the tray. Derived sizes (tray height, market
+   grid, deck/discard piles) all follow --card-w/--card-h. */
+@media (max-width: 1100px) {
+  :root {
+    --card-w: 112px;
+    --card-h: 174px;
+  }
+
+  .map {
+    --hex-width: 68px;
+    --hex-height: 79px;
+  }
+
+  .card .symbol, .market-card .symbol { font-size: 2rem; }
+  .card .name, .market-card .name { font-size: 0.8rem; }
+  .card .stats, .market-card .stats { font-size: 0.8rem; }
+  .card .power, .card .cost, .market-card .power, .market-card .cost {
+    width: 24px;
+    height: 24px;
+  }
+  .card.has-art .power, .card.has-art .cost,
+  .market-card.has-art .power, .market-card.has-art .cost {
+    width: 15px;
+    height: 15px;
+  }
+  .card-info { min-height: 25px; padding-left: 1.55rem; }
+  .card-symbol-badge { width: 22px; height: 22px; font-size: 0.72rem; }
+  .discard-card .name, .removed-card .name,
+  .discard-card .stats, .removed-card .stats { font-size: 0.6rem; }
+  .discard-card .power, .discard-card .cost,
+  .removed-card .power, .removed-card .cost { width: 16px; height: 16px; }
+  .draw-deck-face strong { font-size: 1.25rem; }
+}
+
+@media (max-width: 900px) {
+  :root {
+    --card-w: 100px;
+    --card-h: 155px;
+  }
+
+  body { padding: 1.25rem 0.75rem; }
+  .container { gap: 1rem; }
+  h1 { font-size: 1.7rem; }
+
+  .map {
+    --hex-width: 60px;
+    --hex-height: 69px;
+  }
+
+  .card .symbol, .market-card .symbol { font-size: 1.8rem; }
+  .card .name, .market-card .name { font-size: 0.72rem; }
+  .card .stats, .market-card .stats { font-size: 0.72rem; }
+  .card .power, .card .cost, .market-card .power, .market-card .cost {
+    width: 22px;
+    height: 22px;
+  }
+  .card.has-art .power, .card.has-art .cost,
+  .market-card.has-art .power, .market-card.has-art .cost {
+    width: 14px;
+    height: 14px;
+  }
+  .card-info { min-height: 23px; padding-left: 1.4rem; }
+  .card-symbol-badge { width: 20px; height: 20px; font-size: 0.68rem; }
+  .discard-card .symbol, .removed-card .symbol { font-size: 1.05rem; }
+  .discard-card .name, .removed-card .name,
+  .discard-card .stats, .removed-card .stats { font-size: 0.55rem; }
+  .discard-card .power, .discard-card .cost,
+  .removed-card .power, .removed-card .cost { width: 15px; height: 15px; }
+  .draw-deck-face strong { font-size: 1.15rem; }
+
+  body.game-session-active .container { padding: 0.45rem; }
+  body.game-session-active #screen-game.active { gap: 0.4rem; }
+  body.game-session-active .hud {
+    gap: 0.6rem;
+    padding: 0.5rem 0.65rem 0.5rem 2.5rem;
+    font-size: 0.8rem;
+  }
+  body.game-session-active .phase-bar { gap: 0.4rem; padding: 0.45rem; }
+  body.game-session-active .hand-row { gap: 0.4rem; padding: 0.3rem; }
+  body.game-session-active .turn-controls { gap: 0.35rem; padding: 0.35rem; }
+  body.game-session-active .market-drawer {
+    left: 0.6rem;
+    right: 0.6rem;
+    top: 8.5rem;
+    bottom: calc(var(--tabletop-tray-height) + 0.9rem);
+  }
+  body.game-session-active .market-backdrop {
+    inset: 8.5rem 0 calc(var(--tabletop-tray-height) + 0.9rem);
+  }
+}
+
+@media (max-width: 700px) {
+  .card .symbol, .market-card .symbol { font-size: 1.65rem; }
+  .card .name, .market-card .name { font-size: 0.66rem; }
+  .card .stats, .market-card .stats { font-size: 0.66rem; }
+  .card .power, .card .cost, .market-card .power, .market-card .cost {
+    width: 20px;
+    height: 20px;
+  }
+  .card.has-art .power, .card.has-art .cost,
+  .market-card.has-art .power, .market-card.has-art .cost {
+    width: 13px;
+    height: 13px;
+  }
+  .card-info { min-height: 21px; padding-left: 1.3rem; }
+  .card-symbol-badge { width: 18px; height: 18px; font-size: 0.62rem; }
+  .discard-card .name, .removed-card .name,
+  .discard-card .stats, .removed-card .stats { font-size: 0.5rem; }
+  .discard-card .power, .discard-card .cost,
+  .removed-card .power, .removed-card .cost { width: 13px; height: 13px; }
+  .draw-deck-face strong { font-size: 1rem; }
+}
+
+@media (max-width: 560px) {
+  :root {
+    --card-w: 84px;
+    --card-h: 131px;
+  }
+
+  .map {
+    --hex-width: 38px;
+    --hex-height: 44px;
+  }
+
+  .card .symbol, .market-card .symbol { font-size: 1.5rem; }
+  .card .name, .market-card .name { font-size: 0.6rem; }
+  .card .stats, .market-card .stats { font-size: 0.6rem; }
+  .card .power, .card .cost, .market-card .power, .market-card .cost {
+    width: 18px;
+    height: 18px;
+  }
+  .card-info { min-height: 19px; padding-left: 1.15rem; }
+  .card-symbol-badge { width: 16px; height: 16px; font-size: 0.55rem; }
+}
+
+@media (max-width: 420px) {
+  :root {
+    --card-w: 72px;
+    --card-h: 112px;
+  }
+
+  .map {
+    --hex-width: 34px;
+    --hex-height: 39px;
+  }
+
+  .card .symbol, .market-card .symbol { font-size: 1.3rem; }
+  .card .name, .market-card .name { font-size: 0.55rem; }
+  .card .stats, .market-card .stats { font-size: 0.55rem; }
+  .card .power, .card .cost, .market-card .power, .market-card .cost {
+    width: 16px;
+    height: 16px;
+  }
+  .card.has-art .power, .card.has-art .cost,
+  .market-card.has-art .power, .market-card.has-art .cost {
+    width: 12px;
+    height: 12px;
+  }
+  .card-info { min-height: 17px; padding-left: 1rem; }
+  .card-symbol-badge { width: 15px; height: 15px; font-size: 0.5rem; }
+  .discard-card .name, .removed-card .name,
+  .discard-card .stats, .removed-card .stats { font-size: 0.47rem; }
+  .draw-deck-face strong { font-size: 0.95rem; }
+}
+
+/* Short landscape screens (e.g. phone landscape): height is the
+   constraint, so cap the tray height via smaller cards. */
+@media (max-height: 540px) {
+  :root {
+    --card-w: 92px;
+    --card-h: 143px;
+  }
+
+  .card .symbol, .market-card .symbol { font-size: 1.65rem; }
+  .card .name, .market-card .name { font-size: 0.66rem; }
+  .card .stats, .market-card .stats { font-size: 0.66rem; }
+  .card .power, .card .cost, .market-card .power, .market-card .cost {
+    width: 20px;
+    height: 20px;
+  }
+}
